@@ -4,3 +4,8 @@ __pycache__/
 *.pyc
 coverage/
 .orca/
+
+# Generated game assets (rebuild with scripts/fetch-cars.py and scripts/gen-textures.py)
+game/public/models/cars/
+game/public/textures/
+game/dist/

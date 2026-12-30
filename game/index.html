@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Midnight Canyon — Neon Highway</title>
+  <link rel="stylesheet" href="/src/ui/style.css" />
+</head>
+<body>
+  <canvas id="gl"></canvas>
+
+  <div id="loading" class="overlay">
+    <div class="loader">
+      <div class="brand-mini">MIDNIGHT CANYON</div>
+      <div class="bar"><div id="loadBar"></div></div>
+      <div id="loadText" class="muted">Streaming textures…</div>
+    </div>
+  </div>
+
+  <!-- ===================== MENUS ===================== -->
+  <div id="menu" class="menu">
+    <!-- Title -->
+    <section class="screen" id="s-title">
+      <div class="title-block">
+        <div class="kicker">PERPETUAL MIDNIGHT · 9 DISTRICTS · 11 CARS</div>
+        <h1>MIDNIGHT<br><span class="accent">CANYON</span></h1>
+        <p class="lede">Flat-out neon highway, a narrow canyon duel and drift lines under sodium light. Built on Car Design Studio archives.</p>
+        <nav class="menu-list" data-nav>
+          <button class="btn primary" data-go="s-mode">Play</button>
+          <button class="btn" data-go="s-cars">Select car</button>
+          <button class="btn" id="btnGarage">Garage</button>
+          <button class="btn" data-go="s-options">Options</button>
+          <button class="btn ghost" id="btnCredits">Credits</button>
+        </nav>
+      </div>
+      <div class="title-foot">
+        <span>Controls: W/S throttle-brake · A/D steer · Space handbrake · Shift nitrous · E speedbreaker · F drift assist · Q wingman · C camera · Esc pause</span>
+      </div>
+    </section>
+
+    <!-- Mode + wingman -->
+    <section class="screen" id="s-mode">
+      <header class="top"><button class="btn ghost small" data-go="s-title">‹ Back</button><h2>Select mode</h2><span class="crumb">Step 1 of 3</span></header>
+      <div class="cards" id="modeCards"></div>
+      <h3 class="section-h">AI Wingman</h3>
+      <div class="cards small-cards" id="wingCards"></div>
+      <footer class="bottom">
+        <div class="bottom-info" id="modeInfo"></div>
+        <button class="btn primary" data-go="s-cars">Choose car ›</button>
+      </footer>
+    </section>
+
+    <!-- Car select -->
+    <section class="screen" id="s-cars">
+      <header class="top"><button class="btn ghost small" data-go="s-mode">‹ Back</button><h2>Select vehicle</h2>
+        <div class="tabs" id="classTabs"><button class="tab active" data-cls="all">All</button><button class="tab" data-cls="tuner">Tuner</button><button class="tab" data-cls="muscle">Muscle</button><button class="tab" data-cls="exotic">Exotic</button></div>
+      </header>
+      <div class="car-grid" id="carGrid"></div>
+      <footer class="bottom">
+        <div class="bottom-info" id="carInfo"></div>
+        <button class="btn primary" id="btnToGarage">Open garage ›</button>
+      </footer>
+    </section>
+
+    <!-- Garage -->
+    <section class="screen screen-garage" id="s-garage">
+      <aside class="panel left">
+        <div class="kicker" id="gClass">CLASS</div>
+        <h2 id="gName">Car</h2>
+        <p class="muted" id="gBlurb"></p>
+        <div class="spec-grid" id="gSpecs"></div>
+        <h3 class="section-h">Performance (simulated)</h3>
+        <div class="bars" id="gBars"></div>
+      </aside>
+      <div class="garage-stage">
+        <div class="stage-top">
+          <span class="chip" id="gLight">Studio</span>
+          <span class="muted">Drag to orbit · Scroll to zoom</span>
+        </div>
+      </div>
+      <aside class="panel right">
+        <h3 class="section-h">Paint</h3>
+        <div class="swatches" id="swatches"></div>
+        <h3 class="section-h">Wheels</h3>
+        <div class="seg" id="rimSeg"><button data-v="chrome" class="on">Chrome</button><button data-v="dark">Gloss black</button></div>
+        <h3 class="section-h">Showroom light</h3>
+        <div class="seg" id="lightSeg"><button data-v="studio" class="on">Studio</button><button data-v="showroom">Showroom</button><button data-v="neon">Neon night</button></div>
+        <h3 class="section-h">Camera</h3>
+        <div class="seg" id="camSeg"><button data-v="orbit" class="on">Orbit</button><button data-v="spin">Turntable</button><button data-v="front">Front</button><button data-v="side">Side</button></div>
+        <div class="garage-actions">
+          <button class="btn ghost" data-go="s-cars">‹ Cars</button>
+          <button class="btn primary big" id="btnStart">Start run ›</button>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Options -->
+    <section class="screen" id="s-options">
+      <header class="top"><button class="btn ghost small" data-go="s-title">‹ Back</button><h2>Options</h2><span></span></header>
+      <div class="opt-grid">
+        <div class="opt-card">
+          <h3>Graphics</h3>
+          <label class="row">Quality preset <select id="optQuality"></select></label>
+          <label class="row check"><input type="checkbox" id="optAuto" /> Adaptive quality (keep 60 fps)</label>
+          <label class="row">Time of day <select id="optTime"></select></label>
+          <label class="row">Weather <select id="optWeather"></select></label>
+          <label class="row check"><input type="checkbox" id="optAO" /> Ambient occlusion (SSAO)</label>
+          <label class="row check"><input type="checkbox" id="optDOF" /> Diaphragm depth of field</label>
+          <label class="row check"><input type="checkbox" id="optHaze" /> Heat haze</label>
+          <label class="row">Motion blur <input type="range" id="optMB" min="0" max="1" step="0.05" /></label>
+          <label class="row">Bloom <input type="range" id="optBloom" min="0" max="1.5" step="0.05" /></label>
+          <label class="row">Traffic density <input type="range" id="optTraffic" min="0" max="28" step="1" /></label>
+          <label class="row check"><input type="checkbox" id="optFps" /> Show performance overlay</label>
+        </div>
+        <div class="opt-card">
+          <h3>Audio</h3>
+          <label class="row">Master <input type="range" data-vol="master" min="0" max="1" step="0.01" /></label>
+          <label class="row">Engine & powertrain <input type="range" data-vol="engine" min="0" max="1" step="0.01" /></label>
+          <label class="row">Tyres & road <input type="range" data-vol="tyre" min="0" max="1" step="0.01" /></label>
+          <label class="row">Nitrous, turbo & FX <input type="range" data-vol="fx" min="0" max="1" step="0.01" /></label>
+          <label class="row">Ambient & weather <input type="range" data-vol="ambient" min="0" max="1" step="0.01" /></label>
+          <label class="row check"><input type="checkbox" id="optMute" /> Mute</label>
+        </div>
+        <div class="opt-card">
+          <h3>Controls</h3>
+          <table class="keys">
+            <tr><td>Throttle / brake</td><td>W / S  (Gamepad RT / LT)</td></tr>
+            <tr><td>Steer</td><td>A / D  (Left stick)</td></tr>
+            <tr><td>Handbrake</td><td>Space  (A)</td></tr>
+            <tr><td>Nitrous oxide</td><td>Shift  (RB)</td></tr>
+            <tr><td>Speedbreaker (0.4x time)</td><td>E  (LB)</td></tr>
+            <tr><td>Drift assist</td><td>F  (X)</td></tr>
+            <tr><td>Wingman ability</td><td>Q  (Y)</td></tr>
+            <tr><td>Camera</td><td>C</td></tr>
+            <tr><td>Pause</td><td>Esc / P</td></tr>
+          </table>
+        </div>
+      </div>
+      <footer class="bottom"><span class="muted">Settings are saved in this browser.</span><button class="btn" id="btnResetOpts">Reset defaults</button></footer>
+    </section>
+
+    <!-- Pause -->
+    <section class="screen" id="s-pause">
+      <div class="modal">
+        <h2>Paused</h2>
+        <div class="menu-list">
+          <button class="btn primary" id="btnResume">Resume</button>
+          <button class="btn" id="btnRestart">Restart run</button>
+          <button class="btn" data-go="s-options" data-from-play="1">Options</button>
+          <button class="btn ghost" id="btnQuit">Quit to garage</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Results -->
+    <section class="screen" id="s-results">
+      <div class="modal wide">
+        <div class="result-banner" id="resBanner">RESULT</div>
+        <p class="muted" id="resReason"></p>
+        <div class="result-grid" id="resGrid"></div>
+        <div class="menu-list row-btns">
+          <button class="btn primary" id="btnRetry">Run again</button>
+          <button class="btn" id="btnResGarage">Garage</button>
+          <button class="btn ghost" id="btnResTitle">Main menu</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="s-credits">
+      <div class="modal wide">
+        <h2>Credits & sources</h2>
+        <p>Car models: Car Design Studio — Project Archives (Google Drive collection, 11 vehicles). Reference study: "3D open world driving game", "Nine Districts", "Regalia Grand Tour", "Realistic open world driving game". Skills: threejs-game-director, threejs-aaa-graphics-builder, threejs-visual-qa, threejs-audio-generator, scenario-3d, game-visuals, audio-design, physics-tuning, arcade-racer-game-designer, reference-modeling.</p>
+        <div class="menu-list"><button class="btn" data-go="s-title">Back</button></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===================== HUD ===================== -->
+  <div id="hud" class="hud hidden">
+    <div class="hud-top">
+      <div class="hud-chip" id="hMode">HIGHWAY RUN</div>
+      <div class="hud-chip" id="hWeather">CLEAR · MIDNIGHT</div>
+      <div class="hud-timer" id="hTimer">00:00</div>
+    </div>
+    <div class="hud-score"><span class="kicker">SCORE</span><span id="hScore">0</span></div>
+
+    <div class="hud-cluster">
+      <canvas id="hRpm" width="360" height="200"></canvas>
+      <div class="speed"><span id="hSpeed">0</span><small>MPH</small></div>
+      <div class="gear" id="hGear">N</div>
+      <div class="car-name" id="hCar">—</div>
+    </div>
+
+    <div class="hud-bars">
+      <div class="bar-row"><span>NITROUS</span><div class="meter"><div id="hNitro" class="fill cyan"></div></div></div>
+      <div class="bar-row"><span>SPEEDBREAKER</span><div class="meter"><div id="hSb" class="fill amber"></div></div></div>
+      <div class="bar-row"><span id="hWingName">WINGMAN</span><div class="meter"><div id="hWing" class="fill magenta"></div></div></div>
+    </div>
+
+    <div class="hud-drift hidden" id="hDrift">
+      <div class="kicker">DRIFT</div>
+      <div class="drift-main"><span id="hAngle">0</span>°</div>
+      <div class="drift-sub">Chain <b id="hChain">0</b> · Total <b id="hTotal">0</b> · ×<span id="hMult">1.0</span></div>
+    </div>
+
+    <div class="hud-duel hidden" id="hDuel">
+      <div class="kicker">CANYON DUEL · <span id="hHeat">HEAT 1</span></div>
+      <div class="duel-line"><span>Gap</span><b id="hGap">0 m</b></div>
+      <div class="duel-line"><span>Points</span><b id="hPoints">0</b></div>
+      <div class="duel-line"><span>Lead hold</span><b id="hHold">0.0 / 10 s</b></div>
+      <div class="meter wide"><div id="hPointsBar" class="fill cyan"></div></div>
+    </div>
+
+    <canvas id="hMini" class="minimap" width="220" height="220"></canvas>
+    <div class="hud-msgs" id="hMsgs"></div>
+    <div class="hud-foot">Q wingman · Shift nitrous · E speedbreaker · Esc pause</div>
+  </div>
+
+  <div id="fps" class="fps hidden"></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
