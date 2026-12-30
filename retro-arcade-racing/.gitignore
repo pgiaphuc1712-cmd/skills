@@ -1,0 +1,4 @@
+node_modules/
+assets/*.glb
+dist/
+.bundle-tmp.js

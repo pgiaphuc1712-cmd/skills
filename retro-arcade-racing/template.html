@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>SUNSET COAST GP — Retro Arcade Racing</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#0b1020;
+    font-family:"Arial Black","Segoe UI",system-ui,sans-serif; -webkit-user-select:none; user-select:none; }
+  #app { position:fixed; inset:0; }
+  #app canvas { display:block; }
+  .hidden { display:none !important; }
+
+  /* ---------- loading ---------- */
+  #loading { position:fixed; inset:0; z-index:60; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:18px;
+    background:linear-gradient(180deg,#1a2350 0%, #5b2a72 45%, #ff7a29 78%, #ffb133 100%); }
+  #loadTitle { font-size:clamp(34px,7vw,76px); font-weight:900; font-style:italic; letter-spacing:2px;
+    color:#fff; text-shadow:0 4px 0 #c22e7a, 0 8px 24px rgba(0,0,0,.45); text-align:center; line-height:.95; }
+  #loadTitle .sun { background:linear-gradient(180deg,#ffe259,#ff7a29 55%,#ff3d7e);
+    -webkit-background-clip:text; background-clip:text; color:transparent; }
+  #loadBarWrap { width:min(520px,80vw); height:16px; border:3px solid #fff; border-radius:9px; overflow:hidden;
+    background:rgba(0,0,0,.35); box-shadow:0 4px 18px rgba(0,0,0,.4); }
+  #loadBarFill { height:100%; width:0%; background:repeating-linear-gradient(45deg,#ffd23c 0 14px,#ff8c1e 14px 28px);
+    transition:width .25s ease; }
+  #loadMsg { color:#fff; font-size:15px; font-weight:700; letter-spacing:1px; text-shadow:0 2px 8px rgba(0,0,0,.6); }
+  #loadTip { color:#ffe9c9; font-size:12px; font-weight:700; opacity:.9; }
+
+  /* ---------- menu ---------- */
+  #menu { position:fixed; inset:0; z-index:50; display:flex; align-items:flex-end;
+    background:linear-gradient(90deg, rgba(8,10,26,.78) 0%, rgba(8,10,26,.45) 46%, rgba(8,10,26,0) 78%);
+    pointer-events:none; }
+  #menuInner { pointer-events:auto; width:min(560px,96vw); max-height:94vh; overflow-y:auto;
+    margin:0 0 18px 18px; padding:20px 22px 18px; border-radius:18px;
+    background:linear-gradient(165deg, rgba(16,20,44,.92), rgba(28,16,52,.88));
+    border:2px solid rgba(255,179,51,.55); box-shadow:0 18px 50px rgba(0,0,0,.55); color:#fff; }
+  #menuTitle { font-size:clamp(30px,5.4vw,46px); font-weight:900; font-style:italic; line-height:.92; letter-spacing:1px; }
+  #menuTitle .sun { background:linear-gradient(180deg,#ffe259,#ff7a29 55%,#ff3d7e);
+    -webkit-background-clip:text; background-clip:text; color:transparent; }
+  #menuSub { font-size:12.5px; font-weight:700; letter-spacing:2px; color:#ffd9a0; margin:6px 0 16px; }
+  .car-card { width:100%; text-align:left; cursor:pointer; color:#fff; border:2px solid rgba(255,255,255,.22);
+    background:rgba(255,255,255,.06); border-radius:14px; padding:11px 14px; margin-bottom:10px;
+    font-family:inherit; transition:all .15s ease; }
+  .car-card:hover { background:rgba(255,255,255,.12); transform:translateX(3px); }
+  .car-card.sel { border-color:#ffb133; background:linear-gradient(90deg, rgba(255,122,41,.28), rgba(255,61,126,.16));
+    box-shadow:0 0 0 2px rgba(255,179,51,.35), 0 8px 22px rgba(0,0,0,.35); }
+  .car-card .nm { font-size:19px; font-weight:900; font-style:italic; letter-spacing:.5px; }
+  .car-card .tg { font-size:11.5px; font-weight:700; color:#cfe2ff; margin-top:2px; font-family:"Segoe UI",system-ui,sans-serif; }
+  .car-card .sp { font-size:11px; font-weight:700; color:#ffd23c; margin-top:3px; letter-spacing:1px; }
+  #swLabel { font-size:11px; font-weight:900; letter-spacing:2px; color:#ffd9a0; margin:12px 0 7px; }
+  #swatches { display:flex; gap:9px; flex-wrap:wrap; margin-bottom:14px; }
+  .sw { width:32px; height:32px; border-radius:50%; border:3px solid rgba(255,255,255,.75); cursor:pointer;
+    box-shadow:0 3px 8px rgba(0,0,0,.45); transition:transform .12s ease; }
+  .sw:hover { transform:scale(1.15); }
+  .sw.sel { border-color:#ffd23c; box-shadow:0 0 0 3px rgba(255,210,60,.5), 0 3px 8px rgba(0,0,0,.45); transform:scale(1.12); }
+  #startBtn { width:100%; padding:15px 0; border:none; border-radius:13px; cursor:pointer;
+    font-family:inherit; font-size:21px; font-weight:900; font-style:italic; letter-spacing:2px; color:#fff;
+    background:linear-gradient(90deg,#ff7a29,#ff3d7e,#7a3cff); box-shadow:0 8px 24px rgba(255,61,126,.45);
+    transition:all .15s ease; }
+  #startBtn:hover:not(:disabled) { transform:translateY(-2px) scale(1.01); box-shadow:0 12px 30px rgba(255,61,126,.6); }
+  #startBtn:disabled { opacity:.45; cursor:wait; filter:grayscale(.6); }
+  #controlsGrid { display:grid; grid-template-columns:1fr 1fr; gap:4px 14px; margin-top:14px;
+    font-size:11.5px; font-weight:700; color:#dbe7ff; font-family:"Segoe UI",system-ui,sans-serif; }
+  #controlsGrid b { color:#ffd23c; font-family:"Arial Black",sans-serif; font-size:11px; }
+  #menuFoot { margin-top:12px; font-size:10.5px; color:#9fb4d8; font-weight:700; line-height:1.5;
+    font-family:"Segoe UI",system-ui,sans-serif; }
+  #qualityBadge { display:inline-block; margin-top:8px; padding:3px 10px; border-radius:999px;
+    background:rgba(46,224,111,.18); border:1px solid #2ee06f; color:#8dffb8; font-size:10.5px; font-weight:900; letter-spacing:1px; }
+
+  /* ---------- HUD ---------- */
+  #hud { position:fixed; inset:0; z-index:20; pointer-events:none; color:#fff; }
+  #topLeft { position:absolute; top:14px; left:16px; }
+  #logoMini { font-size:15px; font-weight:900; font-style:italic; letter-spacing:1px;
+    text-shadow:0 2px 0 rgba(194,46,122,.9), 0 3px 10px rgba(0,0,0,.6); }
+  #logoMini span { color:#ffd23c; }
+  #minimapBox { margin-top:8px; width:168px; height:168px; border-radius:14px; overflow:hidden;
+    border:2px solid rgba(255,255,255,.55); background:rgba(10,16,34,.55); box-shadow:0 8px 24px rgba(0,0,0,.4); }
+  #minimap { width:100%; height:100%; display:block; }
+  #topCenter { position:absolute; top:12px; left:50%; transform:translateX(-50%); text-align:center;
+    background:rgba(10,14,30,.55); border:2px solid rgba(255,255,255,.35); border-radius:999px; padding:7px 22px;
+    backdrop-filter:blur(3px); }
+  #lapInfo { font-size:17px; font-weight:900; font-style:italic; letter-spacing:1px; }
+  #raceClock { font-size:12px; font-weight:700; color:#ffd9a0; letter-spacing:1px; font-family:"Segoe UI",system-ui,sans-serif; }
+  #topRight { position:absolute; top:10px; right:18px; text-align:right; }
+  #posBig { font-size:52px; font-weight:900; font-style:italic; line-height:.95;
+    text-shadow:0 3px 0 #c22e7a, 0 6px 18px rgba(0,0,0,.55); }
+  #posBig small { font-size:20px; color:#ffd23c; }
+  #posLabel { font-size:11px; font-weight:900; letter-spacing:3px; color:#fff; opacity:.9; }
+  #bestTime { font-size:11px; font-weight:700; color:#cfe2ff; font-family:"Segoe UI",system-ui,sans-serif; margin-top:2px; }
+
+  #speedo { position:absolute; right:20px; bottom:16px; text-align:right; width:230px; }
+  #speedNum { font-size:74px; font-weight:900; font-style:italic; line-height:.9;
+    text-shadow:0 4px 0 rgba(194,46,122,.85), 0 8px 22px rgba(0,0,0,.6); }
+  #speedUnit { font-size:14px; font-weight:900; letter-spacing:3px; color:#ffd23c; }
+  #gearRow { display:flex; align-items:center; gap:10px; justify-content:flex-end; margin-top:4px; }
+  #gearLabel { font-size:22px; font-weight:900; font-style:italic; color:#7ee06f;
+    border:2px solid rgba(255,255,255,.5); border-radius:8px; padding:1px 10px; background:rgba(10,14,30,.55); }
+  #rpmBar { flex:1; height:13px; border:2px solid rgba(255,255,255,.55); border-radius:7px; overflow:hidden; background:rgba(0,0,0,.45); }
+  #rpmFill { height:100%; width:100%; transform-origin:left; transform:scaleX(0.2);
+    background:linear-gradient(90deg,#3ee06f,#ffd23c 65%,#ff3d3d); }
+
+  #boostBox { position:absolute; left:20px; bottom:18px; width:240px; }
+  #boostLabel { font-size:12px; font-weight:900; letter-spacing:3px; color:#ffb133; text-shadow:0 2px 8px rgba(0,0,0,.7); }
+  #boostLabel.hot { color:#ff3d7e; animation:pulse .3s infinite alternate; }
+  @keyframes pulse { from { transform:scale(1);} to { transform:scale(1.12);} }
+  #boostBar { height:17px; margin-top:5px; border:2px solid rgba(255,255,255,.6); border-radius:9px; overflow:hidden;
+    background:rgba(0,0,0,.5); box-shadow:0 4px 14px rgba(0,0,0,.45); }
+  #boostFill { height:100%; width:100%; transform-origin:left; transform:scaleX(0.6);
+    background:repeating-linear-gradient(45deg,#ffb133 0 12px,#ff7a29 12px 24px); }
+  #driftScore { margin-top:7px; font-size:16px; font-weight:900; font-style:italic; color:#7ee6ff;
+    text-shadow:0 2px 10px rgba(0,0,0,.7); min-height:20px; }
+  #driftPopup { position:absolute; left:50%; bottom:34%; transform:translateX(-50%) rotate(-3deg);
+    font-size:30px; font-weight:900; font-style:italic; color:#7ee6ff; opacity:0; transition:opacity .15s;
+    text-shadow:0 3px 0 #12456e, 0 6px 20px rgba(0,0,0,.6); }
+
+  #centerMsg { position:absolute; left:50%; top:30%; transform:translate(-50%,-50%); text-align:center; }
+  #centerBig { font-size:clamp(60px,13vw,140px); font-weight:900; font-style:italic; line-height:1;
+    text-shadow:0 6px 0 #c22e7a, 0 14px 40px rgba(0,0,0,.6); }
+  #centerBig.go { color:#3ee06f; text-shadow:0 6px 0 #0d6e2a, 0 14px 40px rgba(0,0,0,.6); }
+  #centerSub { font-size:clamp(16px,3vw,26px); font-weight:900; font-style:italic; color:#ffd23c;
+    text-shadow:0 3px 14px rgba(0,0,0,.7); letter-spacing:2px; }
+  #wrongWay { position:absolute; left:50%; top:58%; transform:translateX(-50%) rotate(-2deg);
+    font-size:clamp(24px,4.5vw,44px); font-weight:900; font-style:italic; color:#ff4040;
+    text-shadow:0 3px 0 #5e0d0d, 0 8px 24px rgba(0,0,0,.65); animation:blink .45s infinite alternate; }
+  @keyframes blink { from { opacity:1;} to { opacity:.35;} }
+  #padFlash { position:absolute; left:50%; bottom:27%; transform:translateX(-50%);
+    font-size:22px; font-weight:900; font-style:italic; color:#ffb133; opacity:0; transition:opacity .2s;
+    text-shadow:0 3px 12px rgba(0,0,0,.75); }
+
+  /* ---------- overlays ---------- */
+  .overlay { position:fixed; inset:0; z-index:55; display:flex; align-items:center; justify-content:center;
+    background:rgba(8,10,26,.62); backdrop-filter:blur(4px); }
+  .panel { width:min(560px,92vw); max-height:92vh; overflow-y:auto; border-radius:18px; padding:26px 28px;
+    background:linear-gradient(165deg, rgba(16,20,44,.96), rgba(28,16,52,.94));
+    border:2px solid rgba(255,179,51,.55); box-shadow:0 22px 60px rgba(0,0,0,.6); color:#fff; text-align:center; }
+  .panel h2 { font-size:38px; font-weight:900; font-style:italic; letter-spacing:1px; }
+  .panel h2 .sun { background:linear-gradient(180deg,#ffe259,#ff7a29 55%,#ff3d7e);
+    -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .bigBtn { display:inline-block; margin:8px 6px 0; padding:13px 34px; border:none; border-radius:12px; cursor:pointer;
+    font-family:inherit; font-size:16px; font-weight:900; font-style:italic; letter-spacing:1.5px; color:#fff;
+    background:linear-gradient(90deg,#ff7a29,#ff3d7e); box-shadow:0 8px 22px rgba(255,61,126,.4); transition:all .15s; }
+  .bigBtn:hover { transform:translateY(-2px); }
+  .bigBtn.alt { background:linear-gradient(90deg,#1c6fe8,#22b8ff); box-shadow:0 8px 22px rgba(28,111,232,.4); }
+  table.res { width:100%; border-collapse:collapse; margin:16px 0 6px; font-size:15px; }
+  table.res th { color:#ffb133; font-size:11px; letter-spacing:2px; padding:6px 4px; border-bottom:2px solid rgba(255,255,255,.25); }
+  table.res td { padding:7px 4px; border-bottom:1px solid rgba(255,255,255,.12); font-weight:700; }
+  table.res tr.me td { background:rgba(255,179,51,.16); color:#ffd23c; }
+  table.res .posn { font-weight:900; font-style:italic; font-size:17px; }
+  .dot { display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:7px; border:2px solid #fff; vertical-align:-1px; }
+  #lapList { font-size:13px; color:#cfe2ff; font-weight:700; font-family:"Segoe UI",system-ui,sans-serif; margin-top:8px; line-height:1.7; }
+
+  /* ---------- touch controls ---------- */
+  #touchControls { position:fixed; inset:0; z-index:30; pointer-events:none; display:none; }
+  body.touch #touchControls { display:block; }
+  .tbtn { position:absolute; pointer-events:auto; width:64px; height:64px; border-radius:50%;
+    background:rgba(16,20,44,.55); border:2px solid rgba(255,255,255,.65); color:#fff;
+    font-size:24px; font-weight:900; display:flex; align-items:center; justify-content:center;
+    font-family:inherit; touch-action:none; }
+  .tbtn:active { background:rgba(255,122,41,.65); }
+  #tLeft { left:16px; bottom:96px; } #tRight { left:96px; bottom:96px; }
+  #tGas { right:16px; bottom:96px; width:76px; height:76px; background:rgba(20,90,40,.55); }
+  #tBrake { right:106px; bottom:96px; background:rgba(110,20,40,.55); }
+  #tBoost { right:16px; bottom:186px; } #tDrift { right:96px; bottom:186px; }
+
+  @media (max-width:640px) {
+    #menuInner { margin:0 10px 10px; width:calc(100vw - 20px); }
+    #minimapBox { width:104px; height:104px; }
+    #speedNum { font-size:52px; } #speedo { width:170px; }
+    #boostBox { width:170px; bottom:150px; }
+    #posBig { font-size:38px; }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div id="topLeft">
+    <div id="logoMini">SUNSET COAST <span>GP</span></div>
+    <div id="minimapBox"><canvas id="minimap" width="336" height="336"></canvas></div>
+  </div>
+  <div id="topCenter">
+    <div id="lapInfo">LAP 1/3</div>
+    <div id="raceClock">0:00.0</div>
+  </div>
+  <div id="topRight">
+    <div id="posBig">6<small>th</small></div>
+    <div id="posLabel">POSITION</div>
+    <div id="bestTime">BEST —</div>
+  </div>
+  <div id="centerMsg" class="hidden"><div id="centerBig">3</div><div id="centerSub"></div></div>
+  <div id="wrongWay" class="hidden">⚠ WRONG WAY!</div>
+  <div id="driftPopup"></div>
+  <div id="padFlash">BOOST!</div>
+  <div id="boostBox">
+    <div id="boostLabel">⚡ BOOST — SHIFT</div>
+    <div id="boostBar"><div id="boostFill"></div></div>
+    <div id="driftScore"></div>
+  </div>
+  <div id="speedo">
+    <div><span id="speedNum">0</span> <span id="speedUnit">KM/H</span></div>
+    <div id="gearRow"><div id="gearLabel">N</div><div id="rpmBar"><div id="rpmFill"></div></div></div>
+  </div>
+</div>
+
+<!-- Menu -->
+<div id="menu" class="hidden">
+  <div id="menuInner">
+    <div id="menuTitle">SUNSET COAST<br><span class="sun">GRAND PRIX</span></div>
+    <div id="menuSub">RETRO ARCADE RACING · 3 LAPS · 6 RACERS</div>
+    <button class="car-card sel" data-car="tidewater">
+      <div class="nm">🏁 TIDEWATER “63”</div>
+      <div class="tg">Oval-track GT racer in works teal &amp; ivory with copper road wheels — your Car Design Studio car.</div>
+      <div class="sp">4.64 M · V8 · 220 KM/H · CLEARCOAT PBR</div>
+    </button>
+    <button class="car-card" data-car="lumen">
+      <div class="nm">🚗 LUMEN C–05</div>
+      <div class="tg">Pop-up headlight coupé in ice silver — press H to raise / retract the twin lights.</div>
+      <div class="sp">4.45 M · TWIN-LIGHT · 232 KM/H · CLEARCOAT PBR</div>
+    </button>
+    <div id="swLabel">PAINT SHOP</div>
+    <div id="swatches"></div>
+    <button id="startBtn" disabled>LOADING…</button>
+    <div id="qualityBadge">QUALITY …</div>
+    <div id="controlsGrid">
+      <div><b>W A S D / ←↑→↓</b> drive</div><div><b>SPACE</b> handbrake drift</div>
+      <div><b>SHIFT</b> boost (pads refill)</div><div><b>C</b> camera · <b>H</b> lights</div>
+      <div><b>R</b> restart · <b>P</b> pause</div><div><b>M</b> mute · gamepad supported</div>
+    </div>
+    <div id="menuFoot">Cars loaded from your Google Drive <b>Car Design Studio</b> archives (Tidewater-63 &amp; Lumen-C05 GLBs, embedded in this single file). Drive hard, grab the orange boost pads, and mind the mountain hairpin!</div>
+  </div>
+</div>
+
+<!-- Pause -->
+<div id="pauseOverlay" class="overlay hidden">
+  <div class="panel">
+    <h2><span class="sun">PAUSED</span></h2>
+    <button class="bigBtn" id="resumeBtn">▶ RESUME</button>
+    <button class="bigBtn alt" id="restartBtn">↺ RESTART</button>
+  </div>
+</div>
+
+<!-- Results -->
+<div id="resultsOverlay" class="overlay hidden">
+  <div class="panel">
+    <h2 id="resultsTitle">🏆 <span class="sun">YOU WIN!</span></h2>
+    <table class="res"><thead><tr><th>POS</th><th>DRIVER</th><th>CAR</th><th>TIME</th></tr></thead>
+    <tbody id="resultsBody"></tbody></table>
+    <div id="lapList"></div>
+    <button class="bigBtn" id="againBtn">↺ RACE AGAIN</button>
+    <button class="bigBtn alt" id="toMenuBtn">GARAGE</button>
+  </div>
+</div>
+
+<!-- Touch -->
+<div id="touchControls">
+  <div class="tbtn" id="tLeft" data-act="left">◀</div>
+  <div class="tbtn" id="tRight" data-act="right">▶</div>
+  <div class="tbtn" id="tBrake" data-act="brake">▼</div>
+  <div class="tbtn" id="tGas" data-act="gas">▲</div>
+  <div class="tbtn" id="tBoost" data-act="boost">⚡</div>
+  <div class="tbtn" id="tDrift" data-act="drift">💨</div>
+</div>
+
+<!-- Loading -->
+<div id="loading">
+  <div id="loadTitle">SUNSET COAST<br><span class="sun">GRAND PRIX</span></div>
+  <div id="loadBarWrap"><div id="loadBarFill"></div></div>
+  <div id="loadMsg">Warming up…</div>
+  <div id="loadTip">Cars: your Car Design Studio Tidewater ’63 &amp; Lumen C-05 · Island: procedural + erosion sim</div>
+</div>
+
+<script>window.GLB_TIDEWATER="%%TIDEWATER_B64%%";window.GLB_LUMEN="%%LUMEN_B64%%";</script>
+<script>/*__BUNDLE__*/</script>
+</body>
+</html>

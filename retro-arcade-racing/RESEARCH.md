@@ -1,0 +1,41 @@
+# Research log — skills installed & 3D-modeling repos surveyed
+
+## Skills installed into `.claude/skills/` for this build (24 + 2 custom)
+
+**From this repo (`skills/dcc/blender/`, the Blender pipeline set — our cars are Blender-native GLBs):**
+`scenario-blender-expert` · `scenario-blender-export` · `scenario-blender-hard-surface` ·
+`scenario-blender-geometry-nodes` · `scenario-blender-texturing-shading` · `scenario-blender-rigging` ·
+`scenario-blender-blockout` · `scenario-blender-lighting-rendering`
+
+**From AugmentClaude’s gamedev category (source: github.com/gamedev-skills/awesome-gamedev-agent-skills):**
+`threejs-gltf-loading` · `threejs-materials-lighting` · `threejs-scene-setup` · `web-game-playtest` ·
+`shader-programming` · `procedural-gen` · `physics-tuning` · `game-feel` · `camera-systems` ·
+`input-systems` · `game-ui-ux` · `audio-design` · `performance-optimization` · `create-game-assets` ·
+`level-design` · `game-ai`
+
+AugmentClaude’s one-click “Racing Game Power Pack” (11 skills: *Racing Game Graphics*, *3D Car Builder*, physics/camera/gamepad/boost/HUD/audio…) is signup-gated on the site, so the equivalent open-source set above was installed straight from its GitHub source repo — same authors (`gamedev-skills`), Apache-2.0/MIT.
+
+**Authored during this build:**
+`retro-arcade-threejs` (GLB merge/rig + track pipeline + perf tiers) · `car-design-studio-glb` (how to mine your Drive archives).
+
+The Scenario skills in this repo that need the Scenario MCP server (`scenario-3d`, `scenario-3d-worlds`, …) were **not** installed: no Scenario connector is connected in this session, and the game needs zero external services at runtime.
+
+## GitHub 3D-modeling repos you listed — surveyed
+
+| Repo | ★ / license | What it is | Verdict for this game |
+|---|---|---|---|
+| armory3d/armory | 5,653 · — | Blender-native 3D engine/editor (Kha) | Concept adopted: Blender-first pipeline (your archives ship native `.blend` + GLB). Runtime is three.js/HTML instead, per “1 HTML” requirement. |
+| microsoft/TRELLIS.2 | 14,242 · MIT | 4B image→3D, O-Voxel, full PBR | Needs ≥24 GB GPU — can’t run here. Your GLBs already carry production PBR, so nothing to generate. Great future car-concept tool. |
+| VAST-AI-Research/TripoSG | 2,176 · MIT | Rectified-flow high-fidelity shape synthesis | Same GPU constraint; noted for future procedurally-generated cars. |
+| wgsxm/PartCrafter | 2,636 · MIT | Part-composed 3D generation (NeurIPS ’25) | Concept applied directly: cars are treated as named rigid parts — wheels spin, calipers steer, pop-ups hinge — exactly the part decomposition PartCrafter argues for. |
+| princeton-vl/infinigen | 7,938 · BSD-3 | Infinite procedural photoreal worlds | Concept applied: fully seeded procedural island, roads and props (`src/track.js`), Infinigen-style. |
+| ahujasid/mcp-for-blender | 42,609 · GPL-3.0 | MCP bridge to drive Blender with an LLM | Not runnable in this sandbox (no Blender/MCP host). Your Drive archives are already Blender-native exports, so the workflow it enables was already in place. |
+| vvoovv/blosm | 2,346 · — | OSM / Google 3D cities + terrain in Blender | Concept adopted in lightweight form: a procedural coastal village instead of an OSM import (keeps the single-file/no-server constraint). |
+
+## Prior art in your Drive
+
+`tamarack62-open-world-report.md` (2026-12-22) validated the same playbook used here: InstancedMesh vegetation, canvas textures, pixel-ratio clamps, 120 Hz fixed-step arcade physics, GLB node-table wheel rigs measured from the real files, and node-first stress tests. This build follows it (and fixes its known bug class: identity-transform fender liners spinning with wheels — here, only measured wheel-centre pivots articulate).
+
+## Car archives read
+
+`Car Design Studio — Project Archives` (Drive): Collection Guide (11 cars), `Tidewater-63-Archive.zip` (README, blueprint metrics/paths, studio HTML) and `Lumen-C05-Archive.zip` (README, Blender sources) were downloaded, unzipped and audited node-by-node. GLB audits: Tidewater 175 nodes / 29 materials / 166k tris / 11 textures; Lumen 1030 nodes / 1024 meshes / 22 materials / popup animation clip.

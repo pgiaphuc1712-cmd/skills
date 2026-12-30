@@ -1,0 +1,9 @@
+{
+  "name": "sunset-coast-gp",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": { "build": "python3 build.py" },
+  "dependencies": { "three": "0.160.0" },
+  "devDependencies": { "esbuild": "^0.24.0" }
+}
