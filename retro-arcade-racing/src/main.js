@@ -68,6 +68,16 @@ const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(_rtSiz
   type: THREE.HalfFloatType,
   depthTexture: new THREE.DepthTexture(_rtSize.x, _rtSize.y, THREE.UnsignedIntType),
 }));
+// EffectComposer clones its render target, and RenderTarget.clone() shares the
+// depth texture's Source, so both ping-pong buffers would write to the SAME GL
+// depth texture. The grade pass samples depth while writing the other buffer,
+// which WebGL rejects as a feedback loop (the world renders black). Give the
+// second buffer its own depth texture so the two never alias.
+function splitComposerDepth() {
+  const rt = composer.renderTarget2;
+  rt.depthTexture = new THREE.DepthTexture(_rtSize.x, _rtSize.y, THREE.UnsignedIntType);
+}
+splitComposerDepth();
 composer.addPass(new RenderPass(scene, camera));
 
 const GradeShader = {
@@ -219,6 +229,7 @@ function applyQuality(tier) {
   const pr = Math.min(devicePixelRatio || 1, q.pr);
   renderer.setPixelRatio(pr);
   composer.setPixelRatio(pr);
+  splitComposerDepth();
   renderer.setSize(innerWidth, innerHeight);
   composer.setSize(innerWidth, innerHeight);
   if (sky.sun.shadow.mapSize.x !== q.shadow) {

@@ -125,3 +125,13 @@ references). Adapted to our arcade feel — nothing copied wholesale:
   player input. Kept our existing arcade grip/yaw/drift model untouched.
 - Validated: `python3 build.py`, `node --check`, `@shaderfrog/glsl-parser` on
   both GradeShader passes, cartest ALL 11 PASS, tracktest unchanged.
+
+### V4 hotfix — black world screen
+- Symptom: after the race starts the 3D world rendered solid black (HUD fine).
+- Cause: `RenderTarget.clone()` shares the depth texture's `Source`, so the
+  composer's two ping-pong buffers wrote the same GL depth texture the grade
+  pass was sampling → WebGL "Feedback loop formed between Framebuffer and
+  active Texture" → draws skipped.
+- Fix: `splitComposerDepth()` gives the second buffer its own DepthTexture after
+  the composer is created and after `setPixelRatio` (which clones again).
+- Verified in headless Chromium (SwiftShader): zero feedback-loop warnings, world visible.
