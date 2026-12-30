@@ -119,8 +119,14 @@ export class AudioEngine {
   }
   setCarType(type) { this.carType = type; }
   // Per-frame engine state: rpm, redline, cylinders, throttle 0..1, boost 0..1, load, type, speed (m/s)
-  updateEngine(p, dt) {
+  updateEngine(raw, dt) {
     if (!this.started) return;
+    // sanitise inputs: a missing or NaN field must never reach an AudioParam (Web Audio throws on non-finite values)
+    const f = (v, d = 0) => (Number.isFinite(v) ? v : d);
+    const p = {
+      type: raw.type || 'na', rpm: f(raw.rpm, 800), cyl: f(raw.cyl, 6), throttle: f(raw.throttle), boost: f(raw.boost),
+      nitro: !!raw.nitro, speed: f(raw.speed), slip: f(raw.slip), wet: f(raw.wet), rain: f(raw.rain),
+    };
     const c = this.ctx, t = c.currentTime, k = 0.06;
     const firing = p.type === 'ev' ? 0 : (p.rpm / 60) * (p.cyl / 2);
     const thr = clamp(p.throttle, 0, 1);

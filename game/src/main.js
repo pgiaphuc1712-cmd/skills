@@ -170,11 +170,18 @@ async function spawnCar(index) {
   const data = await ensureCar(spec);
   if (carInst) scene.remove(carInst.root);
   const root = data.root.clone(true);
-  // dressCar mutates materials per instance: clone the scene graph then dress the copy
-  const copy = { ...data, root };
+  // Map original scene nodes to their clones so wheel pivots drive the visible copy, not the cached original.
+  const map = new Map();
+  const src = [], dst = [];
+  data.root.traverse(o => src.push(o));
+  root.traverse(o => dst.push(o));
+  src.forEach((o, i) => map.set(o, dst[i]));
+  const wheels = (data.wheels || []).map(w => ({ ...w, pivot: map.get(w.pivot) || w.pivot }));
+  // dressCar mutates materials per instance: dress the copy only
+  const copy = { ...data, root, wheels };
   dressCar(copy, { paint: paintHex, envMap: sky && sky.envMap ? sky.envMap : null });
   scene.add(root);
-  carInst = { id: spec.id, spec, data: copy, root, wheels: copy.wheels || [] };
+  carInst = { id: spec.id, spec, data: copy, root, wheels };
   return carInst;
 }
 
@@ -323,8 +330,20 @@ function loop(now) {
   if (input.tap('KeyC') && running) cam.mode = cam.mode === 'chase' ? 'hood' : cam.mode === 'hood' ? 'chase' : 'chase';
   if (input.tap('KeyQ') && running && session && session.wing.ready && !paused) session.activateWing();
 
-  if (running && !paused && session) stepSession(dtReal);
-  else if (carInst && cam.mode === 'garage') garageCamera(dtReal, now);
+  try {
+    if (running && !paused && session) stepSession(dtReal);
+    else if (carInst && cam.mode === 'garage') garageCamera(dtReal, now);
+  } catch (err) {
+    // Surface the error instead of freezing silently: stop the run and show the message on screen.
+    console.error(err);
+    running = false; showHud(false);
+    $('menu').style.pointerEvents = 'auto';
+    showScreen('s-title');
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;top:14%;left:50%;transform:translateX(-50%);z-index:70;white-space:pre-wrap;max-width:80vw;pointer-events:auto;background:rgba(40,8,12,.92);border:1px solid #ff4a4a;color:#ffd0d0;padding:14px 18px;border-radius:12px;font:600 14px ui-monospace,Menlo,Consolas,monospace;';
+    box.textContent = 'Run stopped by an error:\n' + (err && err.message ? err.message : String(err));
+    document.body.appendChild(box);
+  }
   post && post.update({ speedFactor: session ? clamp((session.p.vx || 0) / 60, 0, 1) : 0, fogCol: new THREE.Color(0x101828), fogDensity: WEATHER[settings.weather].fog, day: light ? light.day ?? 0 : 0, grade: { lift: [0.02, 0.02, 0.05], gain: [1.02, 1.0, 1.05], sat: 1.08, contrast: 1.06, vignette: 0.35, exposure: 1.0 }, time: simTime, heat: 0, aperture: 0.6, focus: 12, nitro: nitroFx });
   if (light) light.update();
   if (weather) weather.update(dtReal, camera.position, _v.set(0, 0, 0), simTime, Q);
@@ -388,7 +407,8 @@ function stepSession(dt) {
   // traffic
   if (world.traffic) world.traffic.update(dt, 0, _v.set(p.x, 0, p.z));
   // audio
-  audio.updateEngine({ type: carInst.spec.engine.type, rpm: p.rpm, cyl: carInst.spec.engine.cyl || 6, throttle: sInput.throttle, load: sInput.throttle, boost: p.boost, nitro: sInput.nitro ? 1 : 0, gear: p.gear, speed: p.vx, slip: Math.abs(p.slipAngle), redline: carInst.spec.engine.redline }, dt);
+  const wx = WEATHER[settings.weather];
+  audio.updateEngine({ type: carInst.spec.engine.type, rpm: p.rpm, cyl: carInst.spec.engine.cyl || 6, throttle: sInput.throttle, boost: p.boost, nitro: sInput.nitro && p.nitroLeft > 0, speed: p.vx, slip: Math.abs(p.slipAngle), rain: wx.rain, wet: wx.wet }, dt);
   // HUD
   updateHud(snap, { spec: carInst.spec, mode, weather: settings.weather }, minimapSamples);
   if (session.p.nitroOn === undefined) session.p.nitroOn = false;
