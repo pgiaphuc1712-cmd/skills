@@ -258,7 +258,29 @@ export class Highway {
     const pole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.16, 9.5, 6),
       new THREE.MeshStandardMaterial({ color: 0x2b2f36, metalness: 0.6, roughness: 0.5 }), n);
     const head = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 0.18, 0.5),
-      new THREE.MeshStandardMaterial({ color: 0xffb35a, emissive: 0xff9b3a, emissiveIntensity: 2.4 }), n);
+      new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffa548, emissiveIntensity: 3.0 }), n);
+    // light cone: open cylinder, narrow at the lamp, wide at the road; alpha fades downward
+    const coneTex = canvasTexture(4, 256, (ctx, w, h) => {
+      const g = ctx.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, 'rgba(255,190,110,0)');
+      g.addColorStop(0.55, 'rgba(255,175,95,0.45)');
+      g.addColorStop(1, 'rgba(255,160,80,1)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    });
+    const cones = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.35, 3.4, 4.3, 24, 1, true),
+      new THREE.MeshBasicMaterial({ map: coneTex, color: 0xffc890, transparent: true, opacity: 0.085,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: true }), n);
+    // warm pool of light on the asphalt under each head
+    const poolTex = canvasTexture(128, 128, (ctx, w, h) => {
+      const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      g.addColorStop(0, 'rgba(255,180,100,1)');
+      g.addColorStop(0.5, 'rgba(255,150,70,0.35)');
+      g.addColorStop(1, 'rgba(255,140,60,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    });
+    const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(13, 13).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ map: poolTex, color: 0xffb070, transparent: true, opacity: 0.2,
+        blending: THREE.AdditiveBlending, depthWrite: false, fog: true }), n);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(1, 1, 1);
     const glowPos = new Float32Array(n * 3);
     let k = 0;
@@ -271,25 +293,31 @@ export class Highway {
         const py = p.y + 4.75;
         m4.compose(new THREE.Vector3(px, py, pz), q, sc); pole.setMatrixAt(k, m4);
         // head arm reaches over the road
-        const hx = px + Math.cos(p.hd) * 0.7 * side, hz = pz - Math.sin(p.hd) * 0.7 * side;  // arm reaches over the road
-        m4.compose(new THREE.Vector3(hx, py + 4.6, hz), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, p.hd, 0)), sc);
+        const hx = px + Math.cos(p.hd) * 0.7 * side, hz = pz - Math.sin(p.hd) * 0.7 * side;
+        const hy = py + 4.6;
+        m4.compose(new THREE.Vector3(hx, hy, hz), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, p.hd, 0)), sc);
         head.setMatrixAt(k, m4);
-        glowPos[k * 3] = hx; glowPos[k * 3 + 1] = py + 4.45; glowPos[k * 3 + 2] = hz;
+        // cone: centre halfway between the head and the road
+        m4.compose(new THREE.Vector3(hx, hy - 2.15, hz), q, sc); cones.setMatrixAt(k, m4);
+        // pool: flat on the asphalt, under the head
+        const gy = p.y + 0.42;
+        m4.compose(new THREE.Vector3(hx + Math.cos(p.hd) * 0.0, gy, hz), q, sc); pools.setMatrixAt(k, m4);
+        glowPos[k * 3] = hx; glowPos[k * 3 + 1] = hy - 0.15; glowPos[k * 3 + 2] = hz;
         k++;
       }
     }
-    pole.instanceMatrix.needsUpdate = true; head.instanceMatrix.needsUpdate = true;
+    for (const im of [pole, head, cones, pools]) { im.instanceMatrix.needsUpdate = true; }
+    cones.frustumCulled = false; pools.frustumCulled = false; head.frustumCulled = false;
     pole.castShadow = true;
     const gg = new THREE.BufferGeometry();
     gg.setAttribute('position', new THREE.BufferAttribute(glowPos, 3));
     const glow = new THREE.Points(gg, new THREE.PointsMaterial({
-      size: 16, map: softSpriteTexture(128, 9), color: 0xffa64a, transparent: true, depthWrite: false,
-      blending: THREE.AdditiveBlending, sizeAttenuation: true, opacity: 0.9,
+      size: 2.6, map: softSpriteTexture(128, 9), color: 0xffd0a0, transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending, sizeAttenuation: true, opacity: 0.85,
     }));
-    return { pole, head, glow };
+    return { pole, head, glow, cones, pools };
   }
 
-  // neon sign boards on tall posts beside the road (instanced, per-instance colour)
   buildSigns() {
     const rnd = mulberry32(this.seed * 7 + 3);
     const n = 70;

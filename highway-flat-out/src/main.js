@@ -105,7 +105,7 @@ const rails = hw.buildRails();
 rails.posts.receiveShadow = true;
 scene.add(rails.posts, rails.rail);
 const lamps = hw.buildLamps();
-scene.add(lamps.pole, lamps.head, lamps.glow);
+scene.add(lamps.pole, lamps.head, lamps.glow, lamps.cones, lamps.pools);
 const signs = hw.buildSigns();
 scene.add(signs);
 
