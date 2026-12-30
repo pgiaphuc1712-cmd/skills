@@ -80,15 +80,34 @@ saved for straights. Per-driver personality keeps a grid pecking order;
 rubber-banding is strong on Cruise and nearly off on Legend so a fast rival can
 build a real gap.
 
-## Redesigned effects
+## Effects & feel — reverse-engineered from the reference games
 
-- **Motion blur**: radial speed streaks on the **periphery only**, ramping in
-  near top speed / nitro, masked away from the screen centre *and* the car so
-  your focal point stays razor sharp. 8-tap jittered blur + faint chromatic
-  streak while boosting.
+- **True motion blur (V4)**: depth-reprojection camera blur learned from the
+  realistic open-world driving reference. The composer's render target carries
+  a `DepthTexture`; each pixel's world position is reconstructed via the
+  inverse view-projection matrix, reprojected through **last frame's** VP, and
+  smeared along its real screen velocity with 10 jittered taps (clamped to 3 %
+  of screen). Forward speed naturally streaks radially from the vanishing
+  point; cornering smears sideways. The **player car's oriented bounding box is
+  masked out** both at the centre pixel and per tap, so the car stays razor
+  sharp. Frame-rate compensated (`clamp(0.011/dt, 0.2, 1)`), gated by speed,
+  with a faint chromatic streak on nitro.
 - **Heat haze**: two **rising plumes anchored at the exhaust tips** (projected to
   screen space), narrowing/widening and scrolling upward like real pipe shimmer.
   **Nitro only** — zero during normal driving, never a smear over the car.
+- **Layered engine audio (V4)**: three crossfaded looped **firing-cycle**
+  buffers (1400 / 3800 / 7200 rpm) with per-cylinder amplitude and timing
+  jitter, a tanh saturation shaper, throttle-open lowpass and master
+  compressor. Engine character follows each car's cylinder count (V8 / V6 /
+  I6 / V12), with a tonal whine for the Lumen EV; upshifts cut torque with an
+  audible intake blip. Plus filtered-noise wind, tyre squeal, road rumble
+  (stronger off-road), and speed-scaled impact bursts + sub thump.
+- **Camera & handling feel (V4)**: chase-cam yaw blends toward the velocity
+  vector during drifts, speed-scaled look-ahead, additive FOV punch on impacts
+  and boost pads (0.2 s decay), trauma² shake with reduced-motion support, and
+  gamepad dual-rumble. Car physics adds an audible upshift torque cut, light
+  lift-off engine braking, and a subtle countersteer assist that keeps slides
+  controllable without killing the arcade drift.
 
 ## Smoothness (performance-optimization skill)
 
@@ -113,6 +132,6 @@ python3 build.py   # esbuild bundle + base64-embeds assets/opt/*.glb -> index.ht
 
 `src/` contains the readable source: `main.js` (renderer/post/race/physics/AI),
 `track.js` (circuit + island), `cars.js` (collection + auto-rig), `sky.js`,
-`effects.js`, `audio.js`, `util.js`. Skills used live in `../.claude/skills/`
+`effects.js`, `audio.js` (firing-cycle synth), `util.js`. Skills used live in `../.claude/skills/`
 (level-design, performance-optimization, procedural-gen, threejs materials,
 plus the custom `retro-arcade-threejs` and `car-design-studio-glb`).

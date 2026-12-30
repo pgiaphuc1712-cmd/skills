@@ -8,7 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
 import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
-import { bindThree, clamp, clamp01, lerp } from './util.js';
+import { bindThree, clamp, clamp01, lerp, smoothstep } from './util.js';
 import { TrackWorld } from './track.js';
 import { createSky } from './sky.js';
 import {
@@ -57,35 +57,60 @@ const skids = new SkidMarks(520);
 scene.add(smoke.points, sparks.points, skids.mesh);
 
 // ---------------------------------------------------------------- post FX
-const composer = new EffectComposer(renderer);
+// The composer's buffers carry a DepthTexture so the grade pass can do real
+// camera motion blur via depth reprojection (technique from the reference
+// open-world driver). The grade pass runs FIRST after RenderPass: it reads the
+// scene colour + depth from readBuffer and writes to the other buffer, so the
+// depth texture is never sampled while its framebuffer is bound (no feedback
+// loop), regardless of how later passes swap buffers.
+const _rtSize = renderer.getDrawingBufferSize(new THREE.Vector2());
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(_rtSize.x, _rtSize.y, {
+  type: THREE.HalfFloatType,
+  depthTexture: new THREE.DepthTexture(_rtSize.x, _rtSize.y, THREE.UnsignedIntType),
+}));
 composer.addPass(new RenderPass(scene, camera));
-const ssaoPass = new SSAOPass(scene, camera, innerWidth, innerHeight);
-composer.addPass(ssaoPass);
-const bokehPass = new BokehPass(scene, camera, { focus: 12.0, aperture: 0.00085, maxblur: 0.0062 });
-composer.addPass(bokehPass);
 
 const GradeShader = {
   uniforms: {
     tDiffuse: { value: null },
+    tDepth: { value: null },
     uTime: { value: 0 },
-    uSpeed: { value: 0 },
+    uSpeed: { value: 0 },          // smoothed speed 0..1 (CPU-side gate state)
     uBoost: { value: 0 },
     uHaze: { value: 0 },
-    uCarUV: { value: new THREE.Vector2(0.5, 0.35) },
     uExA: { value: new THREE.Vector2(-10, -10) },
     uExB: { value: new THREE.Vector2(-10, -10) },
     uAspect: { value: innerWidth / innerHeight },
+    // motion blur: reprojection (prevVP · invVP, computed in JS float64),
+    // inverse view-projection for world reconstruction, player-car OBB mask
+    uAmt: { value: 0 },
+    uRep: { value: new THREE.Matrix4() },
+    uInvVP: { value: new THREE.Matrix4() },
+    uCarI: { value: new THREE.Matrix4() },
+    uBox: { value: new THREE.Vector3(1.5, 1.0, 3.0) },
   },
   vertexShader: /* glsl */`
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */`
     precision highp float;
-    uniform sampler2D tDiffuse;
-    uniform float uTime, uSpeed, uBoost, uHaze, uAspect;
-    uniform vec2 uCarUV, uExA, uExB;
+    uniform sampler2D tDiffuse, tDepth;
+    uniform float uTime, uBoost, uHaze, uAspect, uAmt;
+    uniform vec2 uExA, uExB;
+    uniform mat4 uRep, uInvVP, uCarI;
+    uniform vec3 uBox;
     varying vec2 vUv;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    // world position from screen uv + depth (inverse view-projection)
+    vec3 worldAt(vec2 uv, float d) {
+      vec4 h = uInvVP * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+      return h.xyz / h.w;
+    }
+    // player-car oriented box test: the car must stay razor sharp
+    bool isCar(vec3 w) {
+      vec3 l = abs((uCarI * vec4(w, 1.0)).xyz - vec3(0.0, 0.8, 0.0));
+      return all(lessThan(l, uBox));
+    }
     void main() {
       vec2 uv = vUv;
       // ---- heat haze: two rising plumes anchored at the exhaust tips -------
@@ -109,28 +134,42 @@ const GradeShader = {
         uv += off;
       }
       vec3 col = texture2D(tDiffuse, uv).rgb;
-      // ---- motion blur: radial speed streaks on the PERIPHERY only ---------
-      // Ramps in near top speed / nitro; masked away from the screen centre and
-      // away from the car so the car and your focal point stay razor sharp.
-      float amt = smoothstep(0.55, 1.0, uSpeed) * 0.55 + uBoost * 0.45;
-      float per = smoothstep(0.16, 0.72, distance(uv, vec2(0.5)));
-      float carD = distance((uv - uCarUV) * vec2(uAspect, 1.0), vec2(0.0));
-      float m = amt * per * smoothstep(0.15, 0.34, carD);
-      if (m > 0.004) {
-        vec2 dir = uv - 0.5;
-        float jitter = hash(uv * 913.7 + fract(uTime) * 5.0);
-        vec3 acc = vec3(0.0); float wsum = 0.0;
-        for (int i = 0; i < 8; i++) {
-          float t = (float(i) + jitter) / 8.0;
-          float w = 1.0 - t * 0.55;
-          acc += texture2D(tDiffuse, uv - dir * m * 0.16 * t).rgb * w;
-          wsum += w;
+      // ---- motion blur: TRUE camera velocity via depth reprojection --------
+      // Learned from the reference open-world driver: reproject this pixel's
+      // world position through LAST frame's view-projection to get its screen
+      // velocity, then blur along it (jittered taps). Forward speed produces a
+      // natural radial streak from the focus of expansion; cornering smears
+      // sideways — physically right, not a fake zoom. The player car's OBB is
+      // masked out (also per-tap) so it stays razor sharp. uAmt is gated by
+      // speed on the CPU and compensated by frame time so perceived blur is
+      // constant across frame rates.
+      float d0 = texture2D(tDepth, uv).x;
+      if (uAmt > 0.004 && d0 < 0.99995) {
+        vec3 w0 = worldAt(uv, d0);
+        if (!isCar(w0)) {
+          vec4 pc = uRep * vec4(uv * 2.0 - 1.0, d0 * 2.0 - 1.0, 1.0);
+          vec2 vel = (uv - (pc.xy / pc.w * 0.5 + 0.5)) * uAmt;
+          float vl = length(vel);
+          if (vl > 0.0006) {
+            vel *= min(1.0, (0.030 + uBoost * 0.022) / vl);
+            float j = hash(gl_FragCoord.xy + fract(uTime) * 13.7);
+            vec3 acc = col; float n = 1.0;
+            for (int i = 0; i < 10; i++) {
+              vec2 su = uv + vel * ((float(i) + j) / 10.0 - 0.5);
+              float sd = texture2D(tDepth, su).x;
+              if (isCar(worldAt(su, sd))) continue;
+              acc += texture2D(tDiffuse, su).rgb;
+              n += 1.0;
+            }
+            col = acc / n;
+            // faint chromatic streak along the velocity while boosting
+            float ca = uBoost * 0.35;
+            if (ca > 0.01) {
+              col.r = mix(col.r, texture2D(tDiffuse, uv + vel * ca).r, 0.5);
+              col.b = mix(col.b, texture2D(tDiffuse, uv - vel * ca).b, 0.5);
+            }
+          }
         }
-        col = acc / wsum;
-        // faint chromatic streak at the edges while boosting
-        float ca = uBoost * per * 0.0035;
-        col.r = mix(col.r, texture2D(tDiffuse, uv - dir * (m * 0.16 + ca)).r, 0.5);
-        col.b = mix(col.b, texture2D(tDiffuse, uv - dir * max(m * 0.16 - ca, 0.0)).b, 0.5);
       }
       // colour grade: punchy saturation, teal shadows, warm highlights
       float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
@@ -146,7 +185,13 @@ const GradeShader = {
 };
 const gradePass = new ShaderPass(GradeShader);
 composer.addPass(gradePass);
+const ssaoPass = new SSAOPass(scene, camera, innerWidth, innerHeight);
+composer.addPass(ssaoPass);
+const bokehPass = new BokehPass(scene, camera, { focus: 12.0, aperture: 0.00085, maxblur: 0.0062 });
+composer.addPass(bokehPass);
 composer.addPass(new OutputPass());
+const _vpMat = new THREE.Matrix4(), prevVP = new THREE.Matrix4();
+let prevVPReady = false, lastBlurCam = -1;
 
 // ---------------------------------------------------------------- quality
 // Smoothness-first tiers: SSAO only on ULTRA, DOF only HIGH+, pixel ratio
@@ -197,7 +242,9 @@ let raceTime = 0;
 let elapsed = 0;
 let cdT = 0, cdLastNum = 99;
 let goFlashUntil = 0, centerUntil = 0, padFlashUntil = 0;
+const MOTION = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.25 : 1;
 let shakeAmp = 0;
+let fovPunch = 0;
 let camMode = 0;
 let menuOrbit = 0.6;
 let camPosSm = new THREE.Vector3(0, 6, 12);
@@ -270,7 +317,7 @@ function makeCar(def, isPlayer) {
     pitchSm: 0, rollSm: 0, longAcc: 0,
     popupT: 1, popupTarget: 1,
     exhaustAcc: 0, thudCd: 0, rpmNormHud: 0.15, drifting: false,
-    seed: Math.random() * 100, liftT: 0,
+    seed: Math.random() * 100, liftT: 0, gearIdx: 0, shiftT: 0,
   };
 }
 
@@ -287,6 +334,7 @@ function resetCarState(car) {
   car.wheelAngle = { FL: 0, FR: 0, RL: 0, RR: 0 };
   car.pitchSm = 0; car.rollSm = 0;
   car.popupT = car.popupTarget = 1;
+  car.gearIdx = 0; car.shiftT = 0;
   car.input = { throttle: 0, brake: 0, steer: 0, handbrake: false, boost: false };
 }
 
@@ -316,6 +364,7 @@ function rebuildPlayer() {
   }
   const def = { type: selected.type, tint: selected.tint, name: 'YOU', vmaxScale: 1, lane: 0, color: '#ffffff' };
   player = makeCar(def, true);
+  audio.setCharacter(player.cfg.engine, player.cfg.id.length);
   cars = cars.filter((c) => !c.isPlayer);
   cars.push(player);
   resetCarState(player);
@@ -347,6 +396,18 @@ function stepCar(car, dt) {
   acc -= vf * Math.abs(vf) * 0.0016 + vf * 0.06;
   if (inp.handbrake) acc -= vf * 1.05;
   if (offroad) acc -= vf * 1.35;
+  // arcade gearbox: brief upshift torque cut (with an audible intake blip)
+  let gIdx = 0;
+  const gearRatios = [0.16, 0.30, 0.45, 0.60, 0.75, 0.99];
+  while (gIdx < 5 && vf > cfg.vmax * gearRatios[gIdx]) gIdx++;
+  if (gIdx > car.gearIdx && vf > 0) {
+    car.shiftT = 0.10;
+    if (car.isPlayer) audio.shift();
+  }
+  car.gearIdx = gIdx;
+  if (car.shiftT > 0) { car.shiftT -= dt; acc *= 0.22; }
+  // light engine braking on lift-off + countersteer assist when the tail steps out
+  if (car.isPlayer && inp.throttle < 0.05 && vf > 1) acc -= 0.45;
   const prevVf = vf;
   vf += acc * dt;
   car.longAcc = lerp(car.longAcc, (vf - prevVf) / Math.max(dt, 1e-4), 0.2);
@@ -360,6 +421,12 @@ function stepCar(car, dt) {
   yawRate *= inp.handbrake ? 1.45 : (0.78 + 0.4 * clamp01(grip / 8)) * clamp01(1.25 - slip0 * 0.55);
   const yawCap = inp.handbrake ? 2.35 : 1.55;
   yawRate = clamp(yawRate, -yawCap, yawCap);
+  if (car.isPlayer && !inp.handbrake && Math.abs(vf) > 8) {
+    // subtle countersteer assist: yaw the nose back toward the velocity vector
+    // during a slide, fading out as the player's own steering input grows
+    const beta = Math.atan2(vl, Math.abs(vf) + 0.001);
+    yawRate += clamp(beta * 0.22, -0.10, 0.10) * (1 - 0.55 * Math.abs(inp.steer));
+  }
   car.yaw += yawRate * dt;
   car.yawRate = yawRate;
   car.steerAngleVis = steerAngle;
@@ -406,7 +473,11 @@ function stepCar(car, dt) {
     if (car.barrierCd <= 0) {
       car.barrierCd = 0.7;
       sparks.burst(car.pos.x, car.pos.y + 0.5, car.pos.z, 16, 6);
-      if (car.isPlayer) { shakeAmp = Math.min(shakeAmp + 0.4, 0.8); audio.thud(); }
+      if (car.isPlayer) {
+        shakeAmp = Math.min(1, shakeAmp + 0.45);
+        fovPunch = Math.min(7, fovPunch + 2.0);
+        audio.thud(clamp01(Math.abs(vf) / 55 + 0.25));
+      }
     }
   }
   if (car.barrierCd > 0) car.barrierCd -= dt;
@@ -421,7 +492,7 @@ function stepCar(car, dt) {
       car.boost = 1;
       car.padCd = 2.5;
       pad.pulse = 1;
-      if (car.isPlayer) { audio.boostWhoosh(); padFlashUntil = elapsed + 0.9; }
+      if (car.isPlayer) { audio.boostWhoosh(); padFlashUntil = elapsed + 0.9; fovPunch = Math.min(9, fovPunch + 4.5); }
     }
   }
   if (car.boosting) car.boost = Math.max(0, car.boost - dt * 0.32);
@@ -557,8 +628,9 @@ function carCarCollisions() {
         b.vel.x += nx * imp; b.vel.z += nz * imp;
         if ((a.isPlayer || b.isPlayer) && rel < -3 && a.thudCd <= 0) {
           a.thudCd = 0.8; b.thudCd = 0.8;
-          shakeAmp = Math.min(shakeAmp + 0.35, 0.8);
-          audio.thud();
+          shakeAmp = Math.min(1, shakeAmp + clamp01(-rel / 20) * 0.5);
+          fovPunch = Math.min(8, fovPunch + 2.2);
+          audio.thud(clamp01(-rel / 22));
           sparks.burst((a.pos.x + b.pos.x) / 2, a.pos.y + 0.5, (a.pos.z + b.pos.z) / 2, 12, 5);
         }
       }
@@ -706,6 +778,7 @@ for (const btn of document.querySelectorAll('.tbtn')) {
   btn.addEventListener('pointerleave', off);
 }
 
+let lastRumble = -1;
 function gatherPlayerInput(dt) {
   const inp = player.input;
   let steerT = 0, throttle = 0, brake = 0, hb = false, boost = false;
@@ -724,6 +797,22 @@ function gatherPlayerInput(dt) {
     if (gp.buttons[6]) brake = Math.max(brake, gp.buttons[6].value);
     if (gp.buttons[0]) hb = true;
     if (gp.buttons[2] || gp.buttons[5]) boost = true;
+    // dual-rumble for impacts, off-road rumble strips and nitro
+    if (mode === 'race' && gp.vibrationActuator && elapsed - lastRumble > 0.11) {
+      const rumble = Math.max(
+        shakeAmp * shakeAmp,
+        Math.abs(player.dLat) > 6.7 && Math.abs(player.vf) > 5 ? 0.24 : 0,
+        player.boosting ? 0.14 : 0
+      );
+      if (rumble > 0.11) {
+        lastRumble = elapsed;
+        const m = clamp(rumble, 0, 1);
+        gp.vibrationActuator.playEffect('dual-rumble', {
+          duration: m > 0.35 ? 220 : 120,
+          strongMagnitude: m, weakMagnitude: m * 0.65,
+        }).catch(() => {});
+      }
+    }
     break;
   }
   steerSm += (steerT - steerSm) * Math.min(1, dt * 9);
@@ -923,11 +1012,14 @@ function updateHUD(dt) {
 
 // ---------------------------------------------------------------- camera
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
+let camVelOff = 0;
 function updateCamera(dt) {
   const p = player.pos;
   const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw);
   const speedNorm = clamp01(Math.abs(player.vf) / player.cfg.vmax);
-  let targetFov = 66 + speedNorm * 6 + (player.boosting ? 7 : 0);
+  // additive FOV punch on hits / boost pads — decays quickly (game feel ref)
+  fovPunch *= Math.exp(-dt / 0.2);
+  let targetFov = 66 + speedNorm * 6 + (player.boosting ? 7 : 0) + fovPunch;
 
   if (mode === 'menu') {
     menuOrbit += dt * 0.16;
@@ -950,26 +1042,42 @@ function updateCamera(dt) {
     camLookSm.lerp(_v2, 1 - Math.exp(-dt * 5));
     camera.lookAt(camLookSm);
   } else {
-    // chase cam
+    // chase cam: camera yaw blends smoothly toward the velocity vector during
+    // slides (open-world driver ref) so drifts read clearly without hugging the
+    // car's tail, while the look target leads along the player's heading.
+    const speed = Math.hypot(player.vel.x, player.vel.z);
+    let wantOff = 0;
+    if (speed > 5 && player.vf > 2) {
+      let dYaw = Math.atan2(player.vel.x, player.vel.z) - player.yaw;
+      while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+      while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+      wantOff = clamp(dYaw, -0.65, 0.65) * 0.48;
+    }
+    camVelOff += (wantOff - camVelOff) * (1 - Math.exp(-dt * (4.2 + speedNorm * 5)));
+    const camYaw = player.yaw + camVelOff;
+    const csy = Math.sin(camYaw), ccy = Math.cos(camYaw);
     const dist = 8.4 + speedNorm * 2.6;
     const hgt = 2.45 + speedNorm * 0.4;
-    _v1.set(p.x - sy * dist, p.y + hgt, p.z - cy * dist);
+    _v1.set(p.x - csy * dist, p.y + hgt, p.z - ccy * dist);
     _v1.y = Math.max(_v1.y, track.groundY(_v1.x, _v1.z) + 1.15);
     if (!camSnapped) { camPosSm.copy(_v1); camSnapped = true; }
     camPosSm.lerp(_v1, 1 - Math.exp(-dt * 5.2));
     camera.position.copy(camPosSm);
-    _v2.set(p.x + sy * 7, p.y + 1.0 - speedNorm * 0.2, p.z + cy * 7);
+    const lead = 7 + speedNorm * 4;
+    _v2.set(p.x + sy * lead, p.y + 1.0 - speedNorm * 0.2, p.z + cy * lead);
     camLookSm.lerp(_v2, 1 - Math.exp(-dt * 7));
     camera.lookAt(camLookSm);
   }
 
-  // shake
-  if (shakeAmp > 0.003) {
+  // trauma² shake: gentle at a tap, decisive on a big hit, plus speed rumble
+  const roadSh = clamp01((speedNorm - 0.4) / 0.6) * 0.05;
+  if (shakeAmp > 0.003 || roadSh > 0) {
     const t = elapsed * 39;
-    camera.position.x += Math.sin(t * 1.13) * shakeAmp * 0.14;
-    camera.position.y += Math.sin(t * 1.71 + 2) * shakeAmp * 0.10;
-    camera.rotation.z += Math.sin(t * 0.93) * shakeAmp * 0.012;
-    shakeAmp *= Math.exp(-dt * 5.5);
+    const sh = (shakeAmp * shakeAmp + roadSh) * MOTION;
+    camera.position.x += Math.sin(t * 1.13) * sh * 0.16;
+    camera.position.y += Math.sin(t * 1.71 + 2) * sh * 0.11;
+    camera.rotation.z += Math.sin(t * 0.93) * sh * 0.018;
+    shakeAmp *= Math.exp(-dt * 5.0);
   }
   // off-road rumble
   if ((mode === 'race' || mode === 'finished') && Math.abs(player.dLat) > 6.7 && Math.abs(player.vf) > 4) {
@@ -1256,7 +1364,7 @@ function mainLoop(ts) {
     if (steps >= 14) accumulator = 0;
     carCarCollisions();
     updatePositions();
-    audio.update(player.rpmNormHud || 0.15, clamp01(Math.abs(player.vf) / player.cfg.vmax), clamp01(player.slip - 0.12) * (Math.abs(player.vf) > 8 ? 1 : 0), player.input.throttle, true);
+    audio.update(player.rpmNormHud || 0.15, clamp01(Math.abs(player.vf) / player.cfg.vmax), clamp01(player.slip - 0.12) * (Math.abs(player.vf) > 8 ? 1 : 0), player.input.throttle, true, Math.abs(player.dLat) > 6.7);
   }
 
   // transforms + effects
@@ -1298,7 +1406,6 @@ function mainLoop(ts) {
   gu.uBoost.value += ((player && player.boosting ? 1 : 0) - gu.uBoost.value) * Math.min(1, dt * 7);
   if (player) {
     _v3.set(player.pos.x - Math.sin(player.yaw) * 3.4, player.pos.y + 0.25, player.pos.z - Math.cos(player.yaw) * 3.4).project(camera);
-    gu.uCarUV.value.set(_v3.x * 0.5 + 0.5, _v3.y * 0.5 + 0.5);
     // heat haze only while nitro is firing — never during normal driving
     const hazeTarget = (mode === 'race' || mode === 'finished') && _v3.z < 1 && player.boosting ? 0.85 : 0;
     gu.uHaze.value += (hazeTarget - gu.uHaze.value) * Math.min(1, dt * (player.boosting ? 6 : 3));
@@ -1314,6 +1421,30 @@ function mainLoop(ts) {
     bokehPass.uniforms['focus'].value = camera.position.distanceTo(player.pos);
     bokehPass.uniforms['aperture'].value = 0.00055 + spNorm * 0.0005 + gu.uBoost.value * 0.0007;
   }
+
+  // True camera motion blur: build this frame's view-projection, compute the
+  // reprojection matrix against last frame in JS float64, then let the shader
+  // reconstruct world positions from depth and smear along screen velocity.
+  camera.updateMatrixWorld();
+  _vpMat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  if (camMode !== lastBlurCam) { prevVPReady = false; lastBlurCam = camMode; }
+  const blurOn = (mode === 'race' || mode === 'finished') && camMode !== 1 && !!player && dt > 0.001 && dt < 0.06;
+  const blurGate = blurOn ? smoothstep(0.30, 0.95, spNorm) * (1 + gu.uBoost.value * 0.3) : 0;
+  if (blurGate > 0.02 && prevVPReady) {
+    gu.uInvVP.value.copy(_vpMat).invert();
+    gu.uRep.value.multiplyMatrices(prevVP, gu.uInvVP.value);
+    // frame-rate compensation: same perceived smear at 30 / 60 / 120 FPS
+    gu.uAmt.value = clamp(0.011 / dt, 0.2, 1) * 0.65 * blurGate;
+    player.group.updateMatrixWorld(true);
+    gu.uCarI.value.copy(player.group.matrixWorld).invert();
+    gu.uBox.value.set((player.cfg.wid || 2.1) * 0.5 + 0.18, 1.05, (player.cfg.len || 4.7) * 0.5 + 0.12);
+  } else {
+    gu.uAmt.value = 0;
+  }
+  prevVP.copy(_vpMat);
+  prevVPReady = blurOn;
+  // depth belongs to the buffer the RenderPass just filled (readBuffer)
+  gu.tDepth.value = composer.readBuffer.depthTexture;
 
   if (mode === 'race' || mode === 'countdown' || mode === 'finished') {
     hudTimer += dt;

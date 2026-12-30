@@ -84,3 +84,44 @@ The Scenario skills in this repo that need the Scenario MCP server (`scenario-3d
   screen centre, ramps near top speed/nitro, 8-tap jitter + chromatic streak.
 - Heat haze redesigned: two rising plumes anchored at screen-projected exhaust
   tips, nitro-only. Validated GLSL with @shaderfrog/glsl-parser (both passes OK).
+
+## V4 addendum — reverse-engineering the reference games
+
+Reviewed the player's three Drive ZIPs: `3d-open-world-driving-game`
+(src/game/{fx,audio,vehicle,game}.ts), `realistic-open-world-driving-game`
+(src/game/render/post.ts), `modern-retro-racing-game` (.claude/skills game-feel
+references). Adapted to our arcade feel — nothing copied wholesale:
+
+- **Motion blur (fx.ts `MotionBlur`, mirrored in realistic `post.ts`)**:
+  depth reconstruction from `uv + depth` via inverse current VP; velocity =
+  `(uv − prevVP-projected uv) × uAmt`; skip pixels inside the player-car OBB
+  (`uCarI` inverse car matrix, box half-extents from measured `cfg.wid/len`);
+  9 jittered taps, each re-depth-tested and car-masked; `uAmt =
+  clamp(0.011/dt, 0.2, 1)` only while driving in chase view. References use the
+  npm `postprocessing` library + N8AO; we don't have those, so we added a
+  `DepthTexture` to the three.js `EffectComposer` render target and implemented
+  the blur inside our existing `GradeShader` `ShaderPass`. Crucial ordering:
+  grade must run FIRST after `RenderPass` (reading `composer.readBuffer.depthTexture`
+  before any pass swaps buffers) to avoid a depth-texture framebuffer feedback
+  loop. `uRep = prevVP · invVP` is computed in JS float64; 10 taps, speed-gated
+  with smoothstep(0.30, 0.95) × 0.65 for arcade readability.
+- **Engine audio (audio.ts)**: master → DynamicsCompressor(−14 dB) →
+  destination; 3 looped synthesized firing-cycle buffers at 1400/3800/7200 rpm
+  (10 cycles × cylinders, per-cyl amp .82–1.18, jitter ±.045, exp(−t·150)
+  impulse with two sines + filtered noise, normalized .75) → tanh(x·2.4)
+  WaveShaper → lowpass(480 + rpm·.33 + throttle·3300) → gain; playbackRate =
+  rpm/base, crossfade weights triangular across layers. Wind bandpass 500 Q.6,
+  squeal bandpass ~950 Q8, road lowpass 210 Q.4 (offroad boost), impact =
+  filtered noise sweep + sine thump. Kept our `RaceAudio` public API intact and
+  added `setCharacter(engineStr, seed)` / `shift()` / offroad flag.
+- **Camera (game.ts)**: velocity-yaw blend `heading + clamp(wrap(velYaw−heading),
+  ±.65)·.48` smoothed with `1−exp(−dt·(4.2+s·.05))`, speed look-ahead, FOV
+  scaling; plus game-feel.md trauma² shake (MAX_OFFSET ~.16, MAX_ROLL .018),
+  additive FOV punch clamp ~9° decaying `exp(−dt/.2)`, gamepad dual-rumble,
+  and `prefers-reduced-motion` scaling.
+- **Vehicle (vehicle.ts)**: borrowed only arcade-safe ideas — 6-band gearbox
+  with 0.10 s upshift torque cut + audio blip, light lift-off engine braking,
+  countersteer assist `clamp(beta·.22, ±.10)·(1−.55·|steer|)` fading out with
+  player input. Kept our existing arcade grip/yaw/drift model untouched.
+- Validated: `python3 build.py`, `node --check`, `@shaderfrog/glsl-parser` on
+  both GradeShader passes, cartest ALL 11 PASS, tracktest unchanged.
