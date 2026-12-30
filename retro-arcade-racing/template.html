@@ -39,6 +39,11 @@
   #menuTitle .sun { background:linear-gradient(180deg,#ffe259,#ff7a29 55%,#ff3d7e);
     -webkit-background-clip:text; background-clip:text; color:transparent; }
   #menuSub { font-size:12.5px; font-weight:700; letter-spacing:2px; color:#ffd9a0; margin:6px 0 16px; }
+  #carList { max-height:36vh; overflow-y:auto; display:flex; flex-direction:column; gap:8px;
+    padding-right:6px; margin-bottom:4px; scrollbar-width:thin; scrollbar-color:#ffb133 rgba(255,255,255,.12); }
+  #carList::-webkit-scrollbar { width:8px; }
+  #carList::-webkit-scrollbar-thumb { background:#ffb133; border-radius:4px; }
+  #carList::-webkit-scrollbar-track { background:rgba(255,255,255,.10); border-radius:4px; }
   .car-card { width:100%; text-align:left; cursor:pointer; color:#fff; border:2px solid rgba(255,255,255,.22);
     background:rgba(255,255,255,.06); border-radius:14px; padding:11px 14px; margin-bottom:10px;
     font-family:inherit; transition:all .15s ease; }
@@ -48,7 +53,7 @@
   .car-card .nm { font-size:19px; font-weight:900; font-style:italic; letter-spacing:.5px; }
   .car-card .tg { font-size:11.5px; font-weight:700; color:#cfe2ff; margin-top:2px; font-family:"Segoe UI",system-ui,sans-serif; }
   .car-card .sp { font-size:11px; font-weight:700; color:#ffd23c; margin-top:3px; letter-spacing:1px; }
-  #swLabel { font-size:11px; font-weight:900; letter-spacing:2px; color:#ffd9a0; margin:12px 0 7px; }
+  .swLabel { font-size:11px; font-weight:900; letter-spacing:2px; color:#ffd9a0; margin:12px 0 7px; }
   #swatches { display:flex; gap:9px; flex-wrap:wrap; margin-bottom:14px; }
   .sw { width:32px; height:32px; border-radius:50%; border:3px solid rgba(255,255,255,.75); cursor:pointer;
     box-shadow:0 3px 8px rgba(0,0,0,.45); transition:transform .12s ease; }
@@ -209,18 +214,10 @@
 <div id="menu" class="hidden">
   <div id="menuInner">
     <div id="menuTitle">SUNSET COAST<br><span class="sun">GRAND PRIX</span></div>
-    <div id="menuSub">RETRO ARCADE RACING · 3 LAPS · 6 RACERS</div>
-    <button class="car-card sel" data-car="tidewater">
-      <div class="nm">🏁 TIDEWATER “63”</div>
-      <div class="tg">Oval-track GT racer in works teal &amp; ivory with copper road wheels — your Car Design Studio car.</div>
-      <div class="sp">4.64 M · V8 · 220 KM/H · CLEARCOAT PBR</div>
-    </button>
-    <button class="car-card" data-car="lumen">
-      <div class="nm">🚗 LUMEN C–05</div>
-      <div class="tg">Pop-up headlight coupé in ice silver — press H to raise / retract the twin lights.</div>
-      <div class="sp">4.45 M · TWIN-LIGHT · 232 KM/H · CLEARCOAT PBR</div>
-    </button>
-    <div id="swLabel">PAINT SHOP</div>
+    <div id="menuSub">RETRO ARCADE RACING · YOUR FULL 11-CAR STUDIO COLLECTION · 3 LAPS</div>
+    <div class="swLabel">GARAGE — PICK YOUR CAR</div>
+    <div id="carList"></div>
+    <div class="swLabel">PAINT SHOP</div>
     <div id="swatches"></div>
     <button id="startBtn" disabled>LOADING…</button>
     <div id="qualityBadge">QUALITY …</div>
@@ -228,8 +225,9 @@
       <div><b>W A S D / ←↑→↓</b> drive</div><div><b>SPACE</b> handbrake drift</div>
       <div><b>SHIFT</b> boost (pads refill)</div><div><b>C</b> camera · <b>H</b> lights</div>
       <div><b>R</b> restart · <b>P</b> pause</div><div><b>M</b> mute · gamepad supported</div>
+      <div><b>Click QUALITY badge</b> to cycle graphics</div><div>Heat haze fires <b>only on nitro</b> ⚡</div>
     </div>
-    <div id="menuFoot">Cars loaded from your Google Drive <b>Car Design Studio</b> archives (Tidewater-63 &amp; Lumen-C05 GLBs, embedded in this single file). Drive hard, grab the orange boost pads, and mind the mountain hairpin!</div>
+    <div id="menuFoot">All 11 cars from your Google Drive <b>Car Design Studio</b> collection — latest generation of each model, optimized (meshopt) and embedded in this single file. New circuit <b>Cala del Sol</b>: 500 m start straight, the Faro hairpin, uphill esses and a stadium crest. Brake at the boards, grab the orange pads, drive hard!</div>
   </div>
 </div>
 
@@ -269,10 +267,10 @@
   <div id="loadTitle">SUNSET COAST<br><span class="sun">GRAND PRIX</span></div>
   <div id="loadBarWrap"><div id="loadBarFill"></div></div>
   <div id="loadMsg">Warming up…</div>
-  <div id="loadTip">Cars: your Car Design Studio Tidewater ’63 &amp; Lumen C-05 · Island: procedural + erosion sim</div>
+  <div id="loadTip">Cars: your full 11-car Car Design Studio collection · Circuit Cala del Sol: hairpin + esses + stadium</div>
 </div>
 
-<script>window.GLB_TIDEWATER="%%TIDEWATER_B64%%";window.GLB_LUMEN="%%LUMEN_B64%%";</script>
+<script>%%CARS_B64%%</script>
 <script>/*__BUNDLE__*/</script>
 </body>
 </html>

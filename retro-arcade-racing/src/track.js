@@ -49,11 +49,21 @@ export class TrackWorld {
 
   // ---- spline + samples -------------------------------------------------
   buildSamples() {
+    // Circuit "Cala del Sol" — blocked out from real corner types (level-design
+    // skill): 500 m start straight -> T1 medium left -> north chute -> T2 Faro
+    // hairpin (~60 km/h) -> uphill esses -> T3 sweeper -> infield straight ->
+    // T4 stadium left (blind crest) -> T5/T6 south bowl -> final kink.
+    // Validated with the same curvature/braking model the AI uses.
     const pts = [
-      [0, 4, 500], [-260, 6, 470], [-430, 12, 355], [-482, 27, 175],
-      [-405, 56, 5], [-435, 88, -175], [-305, 97, -305], [-120, 79, -362],
-      [85, 53, -332], [215, 34, -432], [335, 26, -380], [432, 18, -238],
-      [472, 10, -55], [402, 6, 155], [332, 5, 332], [172, 4, 472],
+      [468, 5, 380], [474, 5, 170], [470, 6, -80],      // start/finish straight
+      [438, 9, -205], [340, 13, -270],                  // T1 medium left
+      [180, 20, -300], [20, 26, -315], [-140, 34, -300],// north chute, climbing
+      [-235, 40, -252], [-266, 44, -222], [-244, 46, -196], [-208, 47, -192], // T2 Faro hairpin
+      [-110, 50, -230], [-30, 52, -195], [40, 54, -235], [110, 55, -190],     // uphill esses
+      [170, 56, -120], [195, 57, -20], [185, 58, 90],   // T3 sweeper + infield straight
+      [150, 58, 170], [240, 55, 215],                   // T4 stadium left (crest)
+      [330, 48, 250], [360, 40, 340],                   // T5 right
+      [330, 30, 420], [430, 18, 455],                   // T6 south bowl + final kink
     ].map(([x, y, z]) => new THREE.Vector3(x, y, z));
     const curve = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.5);
     this.length = curve.getLength();
@@ -483,7 +493,15 @@ export class TrackWorld {
     road.receiveShadow = true;
     this.group.add(road);
 
-    // Red/white curbs (vertex-coloured strips, alternating every 3 m)
+    // Red/white curbs — only through real corners (radius < ~170 m), extended
+    // ~24 m into entry/exit. Straights keep clean grass shoulders.
+    const curbMask = new Uint8Array(rows);
+    for (let r = 0; r < rows; r++) {
+      const i = (r * stepI) % N;
+      if (this.curveSpeed[i] < 46) {
+        for (let k = -10; k <= 10; k++) curbMask[(r + k + rows) % rows] = 1;
+      }
+    }
     for (const side of [-1, 1]) {
       const cpos = [], ccol = [], cidx = [];
       const oIn = side * 5.55, oOut = side * 6.55;
@@ -496,7 +514,7 @@ export class TrackWorld {
         cpos.push(this.px[i] + this.lx[i] * oIn, py + 0.10, this.pz[i] + this.lz[i] * oIn);
         cpos.push(this.px[i] + this.lx[i] * oOut, py + 0.125, this.pz[i] + this.lz[i] * oOut);
         ccol.push(...cc, ...cc);
-        if (r < rows - 1) {
+        if (r < rows - 1 && curbMask[r] && curbMask[r + 1]) {
           const a = r * 2, b = a + 1, c2 = a + 2, d = a + 3;
           if (side > 0) cidx.push(a, c2, b, b, c2, d); else cidx.push(a, b, c2, b, d, c2);
         }
@@ -541,8 +559,26 @@ export class TrackWorld {
     }, { repeat: true });
     const padMat = new THREE.MeshBasicMaterial({ map: this.boostTex, transparent: true, depthWrite: false, opacity: 0.95 });
     const padGeo = new THREE.PlaneGeometry(3.6, 5.2).rotateX(-Math.PI / 2);
-    for (const [frac, d] of [[0.20, -2.6], [0.50, 2.6], [0.82, -2.6]]) {
-      const s = frac * this.length;
+    // place pads on the three longest fast stretches (never inside a braking
+    // zone) — found from the validated speed profile
+    const findRuns = (thr) => {
+      let i0 = 0; while (i0 < N && this.curveSpeed[i0] > thr) i0++;
+      const runs = []; let rs = -1;
+      for (let k = 0; k < N; k++) {
+        const fast = this.curveSpeed[(i0 + k) % N] > thr;
+        if (fast && rs < 0) rs = k;
+        if (!fast && rs >= 0) { runs.push({ start: (i0 + rs) % N, len: k - rs }); rs = -1; }
+      }
+      if (rs >= 0) runs.push({ start: (i0 + rs) % N, len: N - rs });
+      return runs.sort((a, b) => b.len - a.len);
+    };
+    const runs = findRuns(55);
+    if (runs.length < 3) runs.push(...findRuns(45).filter((r) => !runs.some((q) => Math.abs(q.start - r.start) < 100)));
+    const padSpots = runs.slice(0, 3).map((r, k) => ({
+      s: ((r.start + r.len * 0.55) % N) * this.spacing, d: k % 2 ? 2.6 : -2.6,
+    }));
+    if (!padSpots.length) padSpots.push({ s: 0.2 * this.length, d: -2.6 });
+    for (const { s, d } of padSpots) {
       const sm = this.sampleAt(s);
       const pad = new THREE.Mesh(padGeo, padMat);
       pad.position.set(sm.x + sm.lx * d, sm.y + 0.17, sm.z + sm.lz * d);
@@ -592,6 +628,48 @@ export class TrackWorld {
     gantry.position.set(s0.x, s0.y - 0.3, s0.z);
     gantry.rotation.y = Math.atan2(s0.tx, s0.tz);
     this.group.add(gantry);
+
+    // 100 m / 50 m braking boards before the slowest corner complexes,
+    // standing on the outside of the turn, facing oncoming traffic.
+    const boardTex = (label) => canvasTexture(128, 96, (ctx, w, h) => {
+      ctx.fillStyle = '#f5f2ea'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#15161a'; ctx.lineWidth = 8; ctx.strokeRect(4, 4, w - 8, h - 8);
+      ctx.fillStyle = '#15161a';
+      ctx.font = '900 56px system-ui, Arial, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(label, w / 2, h / 2 + 2);
+    });
+    const bTexs = [boardTex('100'), boardTex('50')];
+    const bPoleGeo = new THREE.CylinderGeometry(0.06, 0.08, 1.5, 6); bPoleGeo.translate(0, 0.75, 0);
+    const bPanelGeo = new THREE.PlaneGeometry(1.5, 1.1);
+    const entries = [];
+    for (let i = 0; i < N && entries.length < 4; i++) {
+      const ip = (i - 1 + N) % N;
+      if (this.curveSpeed[i] < 26 && this.curveSpeed[ip] >= 26) {
+        if (entries.some((e) => Math.min(Math.abs(e - i), N - Math.abs(e - i)) < 120)) continue;
+        entries.push(i);
+      }
+    }
+    for (const i of entries) {
+      const j = (i + 30) % N;
+      const crossY = this.tx[i] * this.tz[j] - this.tz[i] * this.tx[j];
+      const dOut = (crossY > 0 ? -1 : 1) * 7.4;
+      const sEntry = i * this.spacing;
+      [100, 50].forEach((dist, k) => {
+        const sm = this.sampleAt(sEntry - dist);
+        const x = sm.x + sm.lx * dOut, z = sm.z + sm.lz * dOut;
+        const gy = this.groundY(x, z);
+        const grp = new THREE.Group();
+        const pole = new THREE.Mesh(bPoleGeo, trussMat); pole.castShadow = true;
+        const panel = new THREE.Mesh(bPanelGeo, new THREE.MeshStandardMaterial({ map: bTexs[k], roughness: 0.6 }));
+        panel.position.y = 1.6; panel.castShadow = true;
+        grp.add(pole, panel);
+        grp.position.set(x, gy, z);
+        const back = this.sampleAt(sEntry - dist - 25);
+        grp.lookAt(back.x, gy, back.z);
+        this.group.add(grp);
+      });
+    }
   }
 
   // ---- instanced props ------------------------------------------------------
@@ -948,7 +1026,7 @@ export class TrackWorld {
     const roofGeo = new THREE.ConeGeometry(4.1, 2.0, 4); roofGeo.translate(0, 1.0, 0); roofGeo.rotateY(Math.PI / 4);
     const roofMat = new THREE.MeshStandardMaterial({ color: 0xb3543e, roughness: 0.85, flatShading: true });
     const houseSpots = [];
-    for (const [cx, cz, rad] of [[215, 425, 95], [-150, 565, 80], [330, 250, 70]]) {
+    for (const [cx, cz, rad] of [[560, 300, 90], [-150, 565, 80], [60, 600, 70]]) {
       let guard = 400;
       while (houseSpots.filter((s) => Math.hypot(s[0] - cx, s[1] - cz) < rad).length < 13 && guard-- > 0) {
         const a = rng() * TAU, r = Math.sqrt(rng()) * rad;
@@ -1021,8 +1099,8 @@ export class TrackWorld {
     lamps.castShadow = true;
     this.group.add(lamps);
 
-    // --- grandstand overlooking the start straight
-    {
+    // --- grandstands: start straight + infield "stadium" straight
+    const buildStand = (sAt) => {
       const crowdTex = canvasTexture(512, 128, (ctx, w, h) => {
         const rnd2 = mulberry32(8);
         ctx.fillStyle = '#3a3f4a'; ctx.fillRect(0, 0, w, h);
@@ -1048,12 +1126,20 @@ export class TrackWorld {
         new THREE.MeshStandardMaterial({ color: 0xd63a2e, roughness: 0.55 }));
       roof.position.set(0, 5.6, -1.8); roof.rotation.x = 0.16; roof.castShadow = true;
       stand.add(roof);
-      const sm = this.sampleAt(26);
+      const sm = this.sampleAt(sAt);
       const gx = sm.x - sm.lx * 17, gz = sm.z - sm.lz * 17;
       stand.position.set(gx, this.groundY(gx, gz), gz);
       stand.rotation.y = Math.atan2(sm.tx, sm.tz) - Math.PI / 2;
       this.group.add(stand);
+    };
+    buildStand(26);
+    let bestI = 0, bestD = 1e12;
+    for (let i = 0; i < this.N; i += 4) {
+      const dx = this.px[i] - 190, dz = this.pz[i] - 35;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < bestD) { bestD = d2; bestI = i; }
     }
+    buildStand(bestI * this.spacing);
   }
 
   // ---- ocean (vertex swells + fragment ripple normals + sun glints) ----------

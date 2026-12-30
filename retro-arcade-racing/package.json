@@ -3,7 +3,14 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "scripts": { "build": "python3 build.py" },
-  "dependencies": { "three": "0.160.0" },
-  "devDependencies": { "esbuild": "^0.24.0" }
+  "scripts": {
+    "build": "python3 build.py"
+  },
+  "dependencies": {
+    "three": "0.160.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
+    "esbuild": "^0.24.0"
+  }
 }

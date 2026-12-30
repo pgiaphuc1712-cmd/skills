@@ -1,6 +1,6 @@
 // SUNSET COAST GRAND PRIX — retro arcade racing in a single HTML file.
-// Three.js (bundled by esbuild) + the player's own Car Design Studio GLBs
-// (Tidewater '63 / Lumen C-05) embedded as base64 by build.py.
+// Three.js (bundled by esbuild) + the player's full 11-car Car Design Studio
+// collection (meshopt-compressed GLBs) embedded as base64 by build.py.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -12,7 +12,7 @@ import { bindThree, clamp, clamp01, lerp } from './util.js';
 import { TrackWorld } from './track.js';
 import { createSky } from './sky.js';
 import {
-  CAR_TYPES, loadCarTemplate, buildCarInstance, decodeBase64,
+  CAR_TYPES, tintsFor, loadCarTemplate, buildCarInstance, decodeBase64,
   setPopups, setLights, setBrakeLight, applySteering, applyWheelSpin, setFlame,
 } from './cars.js';
 import { SmokeSystem, SparkSystem, SkidMarks } from './effects.js';
@@ -85,10 +85,11 @@ const GradeShader = {
     float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main() {
       vec2 uv = vUv;
-      // heat haze shimmer rising behind the car (masked ellipse at car rear)
-      float hd = distance((uv - uCarUV) * vec2(uAspect, 1.0), vec2(0.0, 0.09));
-      float hm = smoothstep(0.40, 0.05, hd) * uHaze;
-      uv += vec2(sin(uv.y * 230.0 - uTime * 27.0), cos(uv.x * 190.0 + uTime * 20.0)) * 0.011 * hm;
+      // heat haze — NITRO ONLY, tight ellipse behind the rear bumper so the
+      // car itself stays crisp (uHaze is 0 unless boost is firing)
+      float hd = distance((uv - uCarUV) * vec2(uAspect, 1.0), vec2(0.0, 0.045));
+      float hm = smoothstep(0.26, 0.03, hd) * uHaze;
+      uv += vec2(sin(uv.y * 230.0 - uTime * 27.0), cos(uv.x * 190.0 + uTime * 20.0)) * 0.0075 * hm;
       vec3 col = texture2D(tDiffuse, uv).rgb;
       // speed motion blur (radial zoom blur driven by speed + boost)
       float amt = uSpeed * uSpeed * 0.5 + uBoost * 0.5;
@@ -119,11 +120,13 @@ composer.addPass(gradePass);
 composer.addPass(new OutputPass());
 
 // ---------------------------------------------------------------- quality
+// Smoothness-first tiers: SSAO only on ULTRA, DOF only HIGH+, pixel ratio
+// capped well below native retina. Click the quality badge to cycle manually.
 const QUALITY = [
   { name: 'PERFORMANCE', pr: 1.0, shadow: 1024, ssao: false, bokeh: false, clouds: 6 },
-  { name: 'BALANCED', pr: 1.35, shadow: 1024, ssao: false, bokeh: true, clouds: 9 },
-  { name: 'HIGH', pr: 1.75, shadow: 2048, ssao: true, bokeh: true, clouds: 12 },
-  { name: 'ULTRA', pr: 2.0, shadow: 2048, ssao: true, bokeh: true, clouds: 16 },
+  { name: 'BALANCED', pr: 1.25, shadow: 1024, ssao: false, bokeh: false, clouds: 9 },
+  { name: 'HIGH', pr: 1.5, shadow: 2048, ssao: false, bokeh: true, clouds: 12 },
+  { name: 'ULTRA', pr: 1.75, shadow: 2048, ssao: true, bokeh: true, clouds: 16 },
 ];
 function guessTier() {
   try {
@@ -131,11 +134,11 @@ function guessTier() {
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
     const r = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
     if (/swiftshader|llvmpipe|software/i.test(r)) return 0;
-    if (/mali|adreno [345]\d\d|intel.*(uhd|hd graphics)/i.test(r)) return 1;
+    if (/mali|adreno [345]\d\d|intel.*(uhd|hd graphics)/i.test(r)) return 0;
   } catch (e) { /* ignore */ }
-  return (innerWidth < 760 && matchMedia('(pointer: coarse)').matches) ? 1 : 2;
+  return (innerWidth < 760 && matchMedia('(pointer: coarse)').matches) ? 0 : 1;
 }
-let qualityTier = 2, userTier = 2;
+let qualityTier = 1, userTier = 1;
 function applyQuality(tier) {
   qualityTier = tier;
   const q = QUALITY[tier];
@@ -175,38 +178,22 @@ let fpsEMA = 60, frameEMAms = 16, qualityTimer = 0, hudTimer = 0, badgeTimer = 0
 let minimapMap = null, minimapBase = null;
 
 const AI_DEFS = [
-  { type: 'lumen', tint: 0xd92323, name: 'VOLTA', skill: 0.99, vmaxScale: 0.988, lane: -1.8, color: '#ff4040' },
-  { type: 'tidewater', tint: [1.35, 0.8, 0.5], name: 'KAIRO', skill: 0.98, vmaxScale: 0.978, lane: 1.6, color: '#ff9a3c' },
-  { type: 'lumen', tint: 0x1c6fe8, name: 'SOLA', skill: 0.97, vmaxScale: 0.968, lane: -2.4, color: '#4da3ff' },
-  { type: 'tidewater', tint: [1.3, 0.6, 1.1], name: 'VESPER', skill: 0.96, vmaxScale: 0.958, lane: 2.2, color: '#c98aff' },
-  { type: 'lumen', tint: 0x2ee6a8, name: 'FORMA', skill: 0.95, vmaxScale: 0.948, lane: 0.4, color: '#2ee6a8' },
+  { type: 'vesper', tint: 0xffffff, name: 'VOLTA', skill: 0.99, vmaxScale: 0.988, lane: -1.8, color: '#ff4040' },
+  { type: 'vane', tint: 0xffffff, name: 'KAIRO', skill: 0.98, vmaxScale: 0.978, lane: 1.6, color: '#ffb133' },
+  { type: 'noctis', tint: 0x9e1927, name: 'ONYX', skill: 0.97, vmaxScale: 0.968, lane: -2.4, color: '#c98aff' },
+  { type: 'sola', tint: 0x2ee6a8, name: 'MARINA', skill: 0.96, vmaxScale: 0.958, lane: 2.2, color: '#2ee6a8' },
+  { type: 'forma', tint: 0xda4519, name: 'FUEGO', skill: 0.95, vmaxScale: 0.948, lane: 0.4, color: '#ff7a29' },
 ];
 const selected = { type: 'tidewater', tint: 0xffffff };
 let lightsOn = false;
 
-const TINTS = {
-  tidewater: [
-    { css: '#0e5a63', v: [1, 1, 1], label: 'Works Teal' },
-    { css: '#e06428', v: [1.35, 0.8, 0.5], label: 'Sunset' },
-    { css: '#7fd4e8', v: [0.55, 1.15, 1.25], label: 'Arctic' },
-    { css: '#d84fd0', v: [1.3, 0.6, 1.1], label: 'Magenta' },
-    { css: '#e8c33c', v: [1.25, 1.1, 0.55], label: 'Solar' },
-    { css: '#3c5ae8', v: [0.75, 0.8, 1.35], label: 'Royal' },
-  ],
-  lumen: [
-    { css: '#aebfd0', v: 0xaebfd0, label: 'Ice Silver' },
-    { css: '#d92323', v: 0xd92323, label: 'Racing Red' },
-    { css: '#ffc21c', v: 0xffc21c, label: 'Solar Yellow' },
-    { css: '#1c6fe8', v: 0x1c6fe8, label: 'Azure' },
-    { css: '#7a3cff', v: 0x7a3cff, label: 'Violet' },
-    { css: '#2ee6a8', v: 0x2ee6a8, label: 'Mint' },
-    { css: '#ff5fa2', v: 0xff5fa2, label: 'Bubble Gum' },
-  ],
-};
+const TINTS = {};
+for (const [id, cfg] of Object.entries(CAR_TYPES)) TINTS[id] = tintsFor(cfg);
 
 function makeCar(def, isPlayer) {
   const cfg = CAR_TYPES[def.type];
-  const inst = buildCarInstance(templates[def.type], def.tint);
+  // real SpotLights only for the player (AI cars keep emissive + cones)
+  const inst = buildCarInstance(templates[def.type], def.tint, { spots: isPlayer });
   const group = new THREE.Group();
   const tilt = new THREE.Group();
   const orient = new THREE.Group();
@@ -214,9 +201,9 @@ function makeCar(def, isPlayer) {
   orient.add(inst.group);
   tilt.add(orient);
   group.add(tilt);
-  // soft blob shadow to ground the car
+  // soft blob shadow to ground the car (measured footprint; length along +Z)
   const blob = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.6, 2.7).rotateX(-Math.PI / 2),
+    new THREE.PlaneGeometry((cfg.wid || 2.1) + 0.8, (cfg.len || 4.7) + 0.9).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false })
   );
   blob.position.y = 0.15;
@@ -907,15 +894,32 @@ function updateCamera(dt) {
 }
 
 // ---------------------------------------------------------------- menu wiring
-document.querySelectorAll('.car-card').forEach((card) => {
-  card.addEventListener('click', () => {
-    document.querySelectorAll('.car-card').forEach((c) => c.classList.remove('sel'));
-    card.classList.add('sel');
-    selected.type = card.dataset.car;
-    selected.tint = TINTS[selected.type][0].v;
-    buildSwatches();
-    rebuildPlayer();
-  });
+function buildGarage() {
+  const list = $('carList');
+  list.innerHTML = '';
+  for (const cfg of Object.values(CAR_TYPES)) {
+    const card = document.createElement('button');
+    card.className = 'car-card' + (cfg.id === selected.type ? ' sel' : '');
+    card.dataset.car = cfg.id;
+    card.innerHTML = `<div class="nm">${cfg.icon} ${cfg.name}</div>
+      <div class="tg">${cfg.tag}</div>
+      <div class="sp">${cfg.len.toFixed(2)} M · ${cfg.engine} · ${cfg.kmh} KM/H · CLEARCOAT PBR</div>`;
+    card.addEventListener('click', () => {
+      list.querySelectorAll('.car-card').forEach((c) => c.classList.remove('sel'));
+      card.classList.add('sel');
+      selected.type = cfg.id;
+      selected.tint = TINTS[cfg.id][0].v;
+      buildSwatches();
+      rebuildPlayer();
+    });
+    list.appendChild(card);
+  }
+}
+$('qualityBadge').style.cursor = 'pointer';
+$('qualityBadge').title = 'Click to cycle quality';
+$('qualityBadge').addEventListener('click', () => {
+  userTier = (userTier + 1) % QUALITY.length;
+  applyQuality(userTier);
 });
 function buildSwatches() {
   const wrap = $('swatches');
@@ -951,23 +955,24 @@ function setLoad(frac, msg) {
 
 async function init() {
   track = new TrackWorld();
-  await track.build((f, m) => setLoad(0.06 + f * 0.5, m));
+  await track.build((f, m) => setLoad(0.04 + f * 0.34, m));
   scene.add(track.group);
-  setLoad(0.58, 'Loading TIDEWATER ’63 from your Drive archive…');
-  await nextFrame();
-  templates.tidewater = await loadCarTemplate(decodeBase64(window.GLB_TIDEWATER), CAR_TYPES.tidewater);
-  setLoad(0.74, 'Loading LUMEN C–05 (pop-up lights)…');
-  await nextFrame();
-  templates.lumen = await loadCarTemplate(decodeBase64(window.GLB_LUMEN), CAR_TYPES.lumen);
-  setLoad(0.88, 'Lining up the grid…');
+  const ids = Object.keys(CAR_TYPES);
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i];
+    setLoad(0.40 + (i / ids.length) * 0.52, `Loading ${CAR_TYPES[id].name} (${i + 1}/${ids.length}) from your Drive collection…`);
+    await nextFrame();
+    templates[id] = await loadCarTemplate(decodeBase64(window.CAR_MODELS[id]), CAR_TYPES[id]);
+  }
+  setLoad(0.94, 'Lining up the grid…');
   await nextFrame();
   for (const def of AI_DEFS) cars.push(makeCar(def, false));
+  buildGarage();
   buildSwatches();
   selected.tint = TINTS.tidewater[0].v;
   rebuildPlayer();
   placeGrid();
   buildMinimapBase();
-  // place popups raised for Lumen player default
   setPopups(player.inst, 1);
   setLoad(1, 'Ready!');
   await nextFrame();
@@ -1093,11 +1098,11 @@ function mainLoop(ts) {
   gu.uSpeed.value += ((mode === 'race' || mode === 'finished' ? spNorm : 0) - gu.uSpeed.value) * Math.min(1, dt * 5);
   gu.uBoost.value += ((player && player.boosting ? 1 : 0) - gu.uBoost.value) * Math.min(1, dt * 7);
   if (player) {
-    _v3.set(player.pos.x - Math.sin(player.yaw) * 2.4, player.pos.y + 0.4, player.pos.z - Math.cos(player.yaw) * 2.4).project(camera);
+    _v3.set(player.pos.x - Math.sin(player.yaw) * 3.4, player.pos.y + 0.25, player.pos.z - Math.cos(player.yaw) * 3.4).project(camera);
     gu.uCarUV.value.set(_v3.x * 0.5 + 0.5, _v3.y * 0.5 + 0.5);
-    const hazeTarget = (mode === 'race' || mode === 'finished') && _v3.z < 1
-      ? clamp01(0.25 + player.input.throttle * 0.4 + (player.boosting ? 0.55 : 0)) : 0;
-    gu.uHaze.value += (hazeTarget - gu.uHaze.value) * Math.min(1, dt * 4);
+    // heat haze only while nitro is firing — never during normal driving
+    const hazeTarget = (mode === 'race' || mode === 'finished') && _v3.z < 1 && player.boosting ? 0.55 : 0;
+    gu.uHaze.value += (hazeTarget - gu.uHaze.value) * Math.min(1, dt * (player.boosting ? 6 : 3));
   }
   if (bokehPass.enabled && player) {
     bokehPass.uniforms['focus'].value = camera.position.distanceTo(player.pos);

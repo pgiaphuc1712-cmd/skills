@@ -39,3 +39,26 @@ The Scenario skills in this repo that need the Scenario MCP server (`scenario-3d
 ## Car archives read
 
 `Car Design Studio — Project Archives` (Drive): Collection Guide (11 cars), `Tidewater-63-Archive.zip` (README, blueprint metrics/paths, studio HTML) and `Lumen-C05-Archive.zip` (README, Blender sources) were downloaded, unzipped and audited node-by-node. GLB audits: Tidewater 175 nodes / 29 materials / 166k tris / 11 textures; Lumen 1030 nodes / 1024 meshes / 22 materials / popup animation clip.
+
+## V2 addendum — full collection + proper circuit
+
+- **All 11 cars** (latest generation each) downloaded from the Drive Project
+  Archives folder and audited (tris, bbox, materials, wheel clusters, light
+  centroids). Raw: 190 MB, 166k–1.46M tris each.
+- **Optimization**: @gltf-transform/cli 4.5.1 `prune → weld → simplify →
+  [resize] → meshopt`. 34.3 MB total, ≤305k tris/car. Simplify stalls on split
+  vertices — weld first; Noctis/Sola/Strata needed a second, higher-error pass.
+- **Generic measured rig** (cars.js): Wheel_FL/FR/RL/RR groups when present;
+  suffixed siblings (Tidewater keeps tyres OUTSIDE the group!) adopted by name;
+  Tamarack uses pure suffix mode. Centre/radius from tyre-named meshes only —
+  group bboxes include uprights/ducts that skew pivots. Calipers steer, never
+  spin; suspension uprights stay static. Quantized attributes must be floated
+  before applyMatrix4/merge. Per-pivot material merges cut draw calls ~4×.
+- **Circuit design** (level-design skill): block out corner types first
+  (straight / medium / hairpin / esses / sweeper / crest / bowl), then validate
+  with the AI's curvature+braking speed model. V1's slowest corner was 85 km/h
+  (no real hairpin); V2's Faro hairpin is 47 km/h. Pinch check: no non-adjacent
+  track segments closer than 61 m. Boost pads placed from the speed profile.
+- **Heat haze**: gated to nitro only, tight rear ellipse (user correction).
+- **Smoothness**: default tier BALANCED (pr 1.25, no SSAO/DOF), player-only
+  SpotLights, per-car draw calls 47–153.

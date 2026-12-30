@@ -1,4 +1,5 @@
 node_modules/
 assets/*.glb
+assets/opt/*.glb
 dist/
 .bundle-tmp.js

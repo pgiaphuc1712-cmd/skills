@@ -29,3 +29,21 @@ Known rigs:
 ## Livery handling
 
 Tidewater paint carries the works livery in its base-color map → recolour by **multiplying** material color. Lumen paint (`01 | ice silver`) is a flat factor → **replace** material color. Brake lens materials (`Light_Red`, `23 | vermilion`, …) should be cloned per car and driven via `emissiveIntensity`.
+
+## V2 learnings (full 11-car collection)
+
+- Latest generations: Tidewater-63, Tamarack-62, Lumen-C05-II, Vesper-K04-II,
+  Vane-02-II, Aeris-R09-II, Noctis-G12-III, Sola-S06-II, Strata-X03-II,
+  Forma-P16-II, Regalia-L08. Nose: Tidewater +Z, Tamarack +X, all II/III -X.
+- Optimize with gltf-transform: prune → weld → simplify (ratio per car,
+  error 0.0025–0.01) → resize big textures → meshopt. 190 MB → 34 MB.
+- Rig generically: Wheel_* groups + suffixed orphans (Tidewater tyres live
+  outside their group). Measure pivots from tyre-named meshes only; group
+  bbox includes uprights/ducts. Calipers steer but don't spin; uprights static.
+- Paint mats: `01 | …` on II-cars, `Fire | Rosso rame` (Forma),
+  `Paint_Livery` (Tamarack), `Paint_Tidewater_Clearcoat`. Textured liveries
+  tint (multiply); plain paints replace colour.
+- Float quantized attributes before applyMatrix4/mergeGeometries; merge each
+  wheel pivot internally too (Vane has 162 caliper-pin meshes).
+- Headlight anchors: frontmost light-material cluster only (DRL wraps and
+  roof bars drag centroids backwards). Exhausts: rear third only.

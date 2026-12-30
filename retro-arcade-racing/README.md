@@ -1,86 +1,83 @@
-# SUNSET COAST GRAND PRIX — Retro Arcade Racing
+# 🏁 Sunset Coast Grand Prix — Cala del Sol
 
-A bright, colorful, early-90s-style arcade racer with modern WebGL graphics — in **one single HTML file** (`index.html`, ~34 MB, no server, no internet needed). Just open it in any modern browser.
+Retro arcade racing with modern graphics, in **one HTML file** (`index.html`).
+Stars the **full 11-car Car Design Studio collection** from the player's Google
+Drive — the latest generation of every model — on a purpose-designed circuit.
 
-**Your cars, from your Drive:** the **TIDEWATER “63”** oval-track GT racer (teal/ivory works livery, copper wheels, #63) and the **LUMEN C–05** pop-up-headlight coupé from your *Car Design Studio* archives — both GLBs are embedded in the file. Pick your car and paint in the garage, then race 5 AI rivals over 3 laps of a 3.1 km coastal circuit with a mountain hairpin.
+Open `index.html` in any modern browser. No server, no install, no network.
 
-## Play
+## The garage — all 11 of your cars
 
-| Input | Action |
-|---|---|
-| `W A S D` / arrows | drive |
-| `SPACE` | handbrake drift (scores points, ×combo) |
-| `SHIFT` | boost (refilled by the orange chevron pads) |
-| `C` | camera: chase / hood / cinematic |
-| `H` | headlights (raises Lumen’s pop-up pods!) |
-| `R` | restart race · `P`/`Esc` pause · `M` mute · `Enter` start |
+| Car | Character | Top speed |
+| --- | --- | --- |
+| 🏁 Tidewater “63” | Oval-track GT racer, works teal & ivory | 220 km/h |
+| 🛻 Tamarack “62” | Trans-Am muscle, flame livery | 223 km/h |
+| 🚗 Lumen C-05 II | Pop-up headlight coupé (press **H**) | 232 km/h |
+| 🌙 Vesper K-04 II | RIFT race coupé | 238 km/h |
+| 🌀 Vane 02 II | KAIRO sprint roadster, honey lights | 230 km/h |
+| 🍊 Aeris R09 II | Papaya satin speedster | 241 km/h |
+| 🦇 Noctis G12 III | Oxblood lacquer hyper-GT | 248 km/h |
+| 🌊 Sola S06 II | Verde marina roadster | 227 km/h |
+| 🏜️ Strata X03 II | Dune ivory raid truck | 209 km/h |
+| 🔥 Forma P16 II | Rosso rame prototype | 245 km/h |
+| 👑 Regalia L08 | Teal & ivory two-tone luxury GT | 218 km/h |
 
-Gamepad and touch controls are supported. Hit the orange pads to refill boost, drift the hairpin for style points, and watch the minimap.
+Every car keeps its studio paint, clearcoat, liveries, light signatures and
+pop-up mechanisms. Each has a paint shop (stock + 6 liveries) and its own
+measured wheelbase / wheel radius / headlight / exhaust anchors.
 
-## Run / rebuild
+### Model pipeline (why it's smooth now)
+Raw Drive GLBs totalled ~190 MB and up to **1.46 M triangles per car**.
+Each was processed with `@gltf-transform/cli`: `prune → weld → simplify →
+meshopt` (Tamarack's 11 MB of textures also resized to 1024²). Result:
+**34.3 MB total, ≤ 305 k tris per car**, meshopt-compressed for fast decode.
+At load, a generic measured auto-rig finds the four wheel anchors, builds
+steer/spin pivots at the true centres (calipers steer but never spin), merges
+static bodywork *and each wheel assembly* by material — **47–153 draw calls
+per car** instead of 1000+. All 11 rigs are validated headlessly in Node
+(pivot placement, grounding, nose direction, wheelbase).
+
+## The circuit — Cala del Sol (2.76 km)
+
+Blocked out from real corner types and validated with the same
+curvature/braking model the AI drives (level-design skill):
+
+- **500 m start/finish straight** along the coast (246 km/h)
+- **T1** medium left (142 km/h) → north chute climbing into the foothills
+- **T2 “Faro” hairpin — 47 km/h**, with 100 m / 50 m brake boards
+- **Uphill esses** through the mountain pass (light shafts)
+- **T3 sweeper** → infield straight with its own grandstand
+- **T4 stadium left over a blind crest** (58 m summit)
+- **T5/T6 south bowl** + final kink onto the straight
+
+Red/white curbs only through real corners; boost pads auto-placed on the three
+longest full-throttle stretches (never inside a braking zone); tire stacks and
+cones at the slow apexes; two grandstands; village, palms, pines, POM rocks,
+wave-shader ocean, ray-marched clouds, scattering sky + PMREM IBL.
+
+## Smoothness (performance-optimization skill)
+
+- Default quality **BALANCED**: pixel ratio ≤ 1.25, 1024 shadows, SSAO/DOF off.
+  Adaptive governor drops/raises tiers from measured frame time.
+- **Click the QUALITY badge** to cycle PERFORMANCE / BALANCED / HIGH / ULTRA.
+- Real headlight SpotLights only on the player car (AI keeps emissive + cones).
+- **Heat haze fires only while nitro is active**, in a tight ellipse behind the
+  rear bumper — the car stays crisp during normal driving.
+
+## Controls
+
+WASD / arrows drive · SPACE handbrake drift · SHIFT nitro (pads refill) ·
+C camera · H lights / pop-ups · R restart · P pause · M mute · gamepad + touch.
+
+## Build
 
 ```bash
-# just play it:
-python3 -m http.server 8000   # then open http://localhost:8000
-# or double-click index.html
-
-# rebuild from source (needs the GLBs in assets/, see assets/README.txt):
-npm install && python3 build.py
+npm install
+python3 build.py   # esbuild bundle + base64-embeds assets/opt/*.glb -> index.html
 ```
 
-`build.py` bundles `src/` with esbuild (three.js r160 baked in, minified) and embeds both GLBs as base64 → one self-contained `index.html`.
-
-## The cars (read deeply from your archives)
-
-From `Tidewater-63-Archive.zip` and `Lumen-C05-Archive.zip` (+ studio READMEs, blueprint metrics, GLB node audits):
-
-- **TIDEWATER “63”** — 4.639 × 2.009 × 1.301 m, wheelbase 2.790 m, tyre Ø650×298 mm, track 1624/1636 mm. Teal/ivory clearcoat livery, copper satin wheels, roll cage, splitter + rear wing. GLB: 166k tris, named wheel pivots (`Wheel_FL`…), steer-only calipers, clearcoat PBR set. Nose = +Z.
-- **LUMEN C–05** — 4.445 × 2.210 × 1.183 m, wheelbase 2.604 m, nose toward −X. Ice-silver clearcoat over bordeaux cabin, forged wheels, animated pop-up pods (`Popup_L/R`, hinge pivots) — press `H`. GLB: 1024 meshes merged to ~22 draw calls at load; wheels are 38-part groups, calipers steer-only.
-
-Both are re-rigged at runtime: static bodywork is merged by material, wheels spin on measured pivots and steer from the front, brake-light materials glow under braking, and the Lumen pop-ups swing on their real hinges.
-
-## Graphics feature map (everything requested, as implemented for the real-time web)
-
-| Requested | Implementation |
-|---|---|
-| Procedural modeling | Seeded island + circuit + all props generated in code (`src/track.js`) |
-| Displacement | Vertex-shader noise displacement on the distant mountain ring; sculpted terrain mesh |
-| GPU instancing | Palms, pines, rocks, tire stacks, cones, flags, lamps, houses, umbrellas — `InstancedMesh` throughout |
-| PBR materials | MeshStandard/Physical everywhere; GLB metalness/roughness/normal/clearcoat maps preserved |
-| Cascaded shadow mapping | Cascade-style follow shadow: texel-snapped frustum locked to the player car (real-time equivalent) |
-| Image-based lighting | PMREM environment baked from the procedural sky |
-| Volumetric lighting | Additive light-shaft cards on the mountain pass + exponential fog + headlight cones |
-| Raymarching | Cloud slab ray-marched in the sky shader (up to 16 steps/sun sample) |
-| Per-object motion blur | Screen-space velocity-feel blur: radial speed blur + boost streaks in the grade pass |
-| Color grading | Custom pass: saturation boost, teal shadows / warm highlights, vignette, grain |
-| Ambient occlusion | SSAO pass (HIGH/ULTRA tiers) |
-| Clearcoat | `KHR_materials_clearcoat` on both cars’ paint & carbon (from your GLBs) |
-| Adaptive tessellation | Mountain ring radial density grows with distance; terrain grid tuned to gameplay |
-| Virtualized geometry | Instanced prop chunks + frustum culling + merged car bodies (Nanite-style budget discipline) |
-| Diaphragm depth of field | Bokeh DOF; aperture opens with speed/boost |
-| Path tracing | Real-time equivalent: PMREM importance-sampled IBL reflections (full PT isn’t 60 fps in a browser) |
-| Parallax occlusion mapping | 6-step ray-marched POM on the cliff rocks |
-| Leaf translucency | Wrap-translucency emissive term on palm crowns & pines |
-| Ripple simulation | Animated ocean: vertex swells + scrolling ripple normals + shore foam |
-| Volumetric smoke | GPU-timed smoke sprites (exhaust, tyre smoke, dust) |
-| Heat haze distortion | Post pass shimmer masked at the car’s rear, throttle/boost driven |
-| Erosion noise | Thermal-erosion (talus) simulation over the heightfield + strata rock coloring |
-| Wave shader | Ocean swell shader + instanced flag wave shader |
-| Atmospheric scattering | Sky-dome Rayleigh/Mie gradient + warm exponential haze fog |
-| Volumetric clouds | Ray-marched cloud layer with sun-facing silver lining |
-
-**Performance:** adaptive quality (PERFORMANCE → ULTRA) watches frame time and scales pixel ratio, shadows, SSAO, DOF and cloud steps automatically. Physics runs at a fixed 120 Hz; AI uses the same vehicle model as the player with curvature-aware braking and traffic avoidance.
-
-## Source layout
-
-```
-template.html   HUD/menu DOM + CSS shell
-src/main.js     renderer, race logic, physics, AI, cameras, post chain
-src/track.js    spline circuit, erosion heightfield, road, instanced world, ocean
-src/sky.js      scattering sky + ray-marched clouds, PMREM IBL, sun/hemi lights
-src/cars.js     GLB load, material merge, wheel/popup rigs, liveries, lights, flames
-src/effects.js  GPU smoke, sparks, skid marks
-src/audio.js    synthesized WebAudio engine/wind/screech
-src/util.js     seeded RNG, tileable fBm/ridged noise, canvas textures
-build.py        esbuild bundle + GLB embedding -> index.html
-```
+`src/` contains the readable source: `main.js` (renderer/post/race/physics/AI),
+`track.js` (circuit + island), `cars.js` (collection + auto-rig), `sky.js`,
+`effects.js`, `audio.js`, `util.js`. Skills used live in `../.claude/skills/`
+(level-design, performance-optimization, procedural-gen, threejs materials,
+plus the custom `retro-arcade-threejs` and `car-design-studio-glb`).

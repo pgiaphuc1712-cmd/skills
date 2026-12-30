@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Build the single-file game: bundle src/main.js (+ three.js) with esbuild and
-embed both Car Design Studio GLBs as base64 into template.html -> index.html.
+embed the full 11-car Car Design Studio collection (meshopt-optimized GLBs)
+as base64 into template.html -> index.html.
 Usage:  npm install && python3 build.py
-Assets: assets/tidewater-63.glb, assets/lumen-c05.glb (from your Drive zips).
+Assets: assets/opt/<id>.glb — produced from the Drive archives with
+        gltf-transform (prune -> weld -> simplify -> [resize] -> meshopt).
 """
 import base64
 import subprocess
@@ -11,6 +13,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 BUNDLE = ROOT / ".bundle-tmp.js"
+
+CAR_IDS = [
+    "tidewater", "tamarack", "lumen", "vesper", "vane", "aeris",
+    "noctis", "sola", "strata", "forma", "regalia",
+]
 
 
 def main() -> int:
@@ -24,21 +31,26 @@ def main() -> int:
     ]
     print("+", " ".join(cmd))
     subprocess.run(cmd, cwd=ROOT, check=True)
-    # syntax-check the bundle before embedding
     subprocess.run(["node", "--check", str(BUNDLE)], check=True)
     print(f"bundle OK: {BUNDLE.stat().st_size / 1e6:.2f} MB")
 
-    tide = ROOT / "assets" / "tidewater-63.glb"
-    lumen = ROOT / "assets" / "lumen-c05.glb"
-    for p in (tide, lumen):
+    parts = []
+    total = 0
+    for cid in CAR_IDS:
+        p = ROOT / "assets" / "opt" / f"{cid}.glb"
         if not p.exists():
-            print(f"missing {p} — copy it from your Drive archive (see assets/README.txt)", file=sys.stderr)
+            print(f"missing {p} — see assets/README.txt", file=sys.stderr)
             return 1
+        raw = p.read_bytes()
+        total += len(raw)
+        parts.append(f'"{cid}":"{base64.b64encode(raw).decode()}"')
+        print(f"  {cid:10s} {len(raw)/1e6:6.2f} MB")
+    cars_js = "window.CAR_MODELS={" + ",".join(parts) + "};"
+    print(f"cars total: {total/1e6:.1f} MB raw")
 
     html = (ROOT / "template.html").read_text(encoding="utf-8")
     bundle_js = BUNDLE.read_text(encoding="utf-8")
-    html = html.replace("%%TIDEWATER_B64%%", base64.b64encode(tide.read_bytes()).decode())
-    html = html.replace("%%LUMEN_B64%%", base64.b64encode(lumen.read_bytes()).decode())
+    html = html.replace("%%CARS_B64%%", cars_js)
     # avoid accidental </script> breakage from bundle contents
     bundle_js = bundle_js.replace("</script", "<\\/script")
     html = html.replace("/*__BUNDLE__*/", bundle_js)
