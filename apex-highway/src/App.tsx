@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Game, type Hud, type Settings } from "./game/engine";
 import { CAMERAS, QUALITY, WEATHERS, type Quality, type QualityName, type WeatherName } from "./game/config";
 import { GRADES } from "./game/post";
+import { CAR_IDS } from "./game/playerCar";
 import { cn } from "./utils/cn";
 
 const fmtTime = (h: number) => `${String(Math.floor(h)).padStart(2, "0")}:${String(Math.floor((h % 1) * 60)).padStart(2, "0")}`;
@@ -82,6 +83,11 @@ export default function App() {
                   <button onClick={() => game.current?.drive()} className="-skew-x-12 bg-gradient-to-r from-orange-500 to-red-600 px-10 py-3.5 text-xl font-black italic tracking-wider shadow-lg shadow-red-900/50 transition hover:scale-105">
                     DRIVE ▸
                   </button>
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {CAR_IDS.map((c) => (
+                    <button key={c} onClick={() => game.current?.setCar(c)} className={cn("rounded px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition hover:bg-white/20", st.car === c ? "bg-white text-black" : "bg-white/10 text-white")}>{c}</button>
+                  ))}
                 </div>
                 <div className="mt-6 flex flex-wrap gap-x-5 gap-y-1 text-[11px] text-white/55">
                   <span><Key>W A S D</Key> / arrows drive</span>

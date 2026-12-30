@@ -11,7 +11,7 @@ import { Lightning, Precipitation, Ripples, Smoke, Sparks, splashes } from "./ef
 import { GRADES, Post } from "./post";
 import { PathTracer } from "./pathtracer";
 import { Audio } from "./audio";
-import { CAMERAS, QUALITY, Quality, QualityName, WEATHERS, Weather, WeatherName } from "./config";
+import { CAMERAS, PLAYER_CAR, QUALITY, Quality, QualityName, WEATHERS, Weather, WeatherName } from "./config";
 
 export type State = "loading" | "menu" | "driving" | "paused" | "over" | "photo";
 
@@ -23,7 +23,7 @@ export type Hud = {
 
 export type Settings = {
   quality: QualityName; q: Quality; weather: WeatherName; hour: number; autoTime: boolean; autoWeather: boolean; grade: number;
-  camera: number; muted: boolean; dynamicRes: boolean; color: string;
+  camera: number; muted: boolean; dynamicRes: boolean; color: string; car: string;
 };
 
 const tick = () => new Promise<void>((res) => setTimeout(res, 16));
@@ -34,7 +34,7 @@ export class Game {
   state: State = "loading";
   settings: Settings = {
     quality: "High", q: { ...QUALITY.High }, weather: "Partly Cloudy", hour: 16.8, autoTime: false, autoWeather: false, grade: 1,
-    camera: 0, muted: false, dynamicRes: true, color: PAINTS[0],
+    camera: 0, muted: false, dynamicRes: true, color: PAINTS[0], car: PLAYER_CAR,
   };
   onHud: (h: Hud) => void = () => {};
   onSettings: (s: Settings) => void = () => {};
@@ -61,6 +61,7 @@ export class Game {
   private headlight = new T.SpotLight(0xf1f5ff, 0, 140, 0.48, 0.7, 1.4);
   private lampLights = [new T.PointLight(0xffbb70, 0, 34, 1.6), new T.PointLight(0xffbb70, 0, 34, 1.6)];
   private flames: any[] = [];
+  private carBusy = false;
   private bg!: T.Mesh;
   private cube = new T.CubeCamera(0.5, 250, new T.WebGLCubeRenderTarget(128, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }));
   private face = 0;
@@ -145,7 +146,7 @@ export class Game {
     this.world = new World();
     this.scene.add(this.world.group);
     await step(0.4, "Sculpting your car");
-    this.player = await makePlayerCar();
+    this.player = await makePlayerCar(this.settings.car);
     this.scene.add(this.player.obj);
     this.reflective(this.player.obj);
     await step(0.55, "Filling the road with traffic");
@@ -278,6 +279,35 @@ export class Game {
   private say(m: string) {
     this.message = m;
     this.messageTime = 1.6;
+  }
+
+  /** Swaps the hero car (menu or driving). Removes the old model, attaches the new one with its headlights and exhausts. */
+  async setCar(id: string) {
+    if (this.carBusy || !this.player || id === this.settings.car) return;
+    this.carBusy = true;
+    try {
+      const next = await makePlayerCar(id);
+      const old = this.player;
+      old.obj.remove(this.headlight, this.headlight.target);
+      this.post.removeDynamic(old.obj);
+      this.scene.remove(old.obj);
+      for (const f of this.flames) f.removeFromParent();
+      this.flames = [];
+      this.player = next;
+      this.scene.add(next.obj);
+      this.reflective(next.obj);
+      this.post.addDynamic(next.obj);
+      next.obj.add(this.headlight, this.headlight.target);
+      for (const p of next.pipes) {
+        const f = flame({ length: 1.4, radius: 0.13 });
+        f.position.set(p[0], p[1], p[2]);
+        next.obj.add(f);
+        this.flames.push(f);
+      }
+      this.set({ car: id });
+    } finally {
+      this.carBusy = false;
+    }
   }
 
   private repaint(color: string) {

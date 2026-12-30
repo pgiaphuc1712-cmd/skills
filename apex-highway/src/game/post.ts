@@ -372,6 +372,17 @@ export class Post {
     });
   }
 
+  /** Drops the velocity proxies of a dynamic object that has been removed from the scene. */
+  removeDynamic(root: T.Object3D) {
+    this.proxies = this.proxies.filter(({ proxy, src }) => {
+      let o: T.Object3D | null = src;
+      while (o && o !== root) o = o.parent;
+      if (!o) return true;
+      this.velocityScene.remove(proxy);
+      return false;
+    });
+  }
+
   /** Objects that move on their own get their own velocity vectors. */
   addDynamic(root: T.Object3D) {
     root.traverse((o) => {

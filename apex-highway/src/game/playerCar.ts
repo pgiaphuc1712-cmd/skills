@@ -45,12 +45,16 @@ export async function makePlayerCar(id: string = PLAYER_CAR): Promise<PlayerCar>
   const orient = new T.Group();
   orient.rotation.y = cfg.orientY;
   orient.add(rig.group);
+  // obj is driven by the engine every frame (position, pitch, roll, yaw), so the
+  // model's turn to face the road (+Z -> +X) goes on an inner wrapper instead.
+  const wrap = new T.Group();
+  wrap.rotation.y = Math.PI / 2;
+  wrap.add(orient);
   const obj = new T.Group();
-  obj.rotation.y = Math.PI / 2;
-  obj.add(orient);
-  obj.updateMatrix();
+  obj.add(wrap);
+  wrap.updateMatrix();
   orient.updateMatrix();
-  const m = new T.Matrix4().multiplyMatrices(obj.matrix, orient.matrix);
+  const m = new T.Matrix4().multiplyMatrices(wrap.matrix, orient.matrix);
   const pipes = (cfg.exhaust?.length ? cfg.exhaust : [[-2.3, 0.35, -0.37], [-2.3, 0.35, 0.37]]).map((p: number[]) => {
     const v = new T.Vector3(...p).applyMatrix4(m);
     return [v.x, v.y, v.z];
