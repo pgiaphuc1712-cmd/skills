@@ -17,6 +17,7 @@ import {
 } from './cars.js';
 import { SmokeSystem, SparkSystem, SkidMarks } from './effects.js';
 import { RaceAudio } from './audio.js';
+import { Showroom } from './showroom.js';
 
 bindThree(THREE);
 const $ = (id) => document.getElementById(id);
@@ -71,6 +72,8 @@ const GradeShader = {
     uBoost: { value: 0 },
     uHaze: { value: 0 },
     uCarUV: { value: new THREE.Vector2(0.5, 0.35) },
+    uExA: { value: new THREE.Vector2(-10, -10) },
+    uExB: { value: new THREE.Vector2(-10, -10) },
     uAspect: { value: innerWidth / innerHeight },
   },
   vertexShader: /* glsl */`
@@ -80,28 +83,54 @@ const GradeShader = {
     precision highp float;
     uniform sampler2D tDiffuse;
     uniform float uTime, uSpeed, uBoost, uHaze, uAspect;
-    uniform vec2 uCarUV;
+    uniform vec2 uCarUV, uExA, uExB;
     varying vec2 vUv;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main() {
       vec2 uv = vUv;
-      // heat haze — NITRO ONLY, tight ellipse behind the rear bumper so the
-      // car itself stays crisp (uHaze is 0 unless boost is firing)
-      float hd = distance((uv - uCarUV) * vec2(uAspect, 1.0), vec2(0.0, 0.045));
-      float hm = smoothstep(0.26, 0.03, hd) * uHaze;
-      uv += vec2(sin(uv.y * 230.0 - uTime * 27.0), cos(uv.x * 190.0 + uTime * 20.0)) * 0.0075 * hm;
+      // ---- heat haze: two rising plumes anchored at the exhaust tips -------
+      // Nitro only (uHaze ramps to 0 otherwise). Each plume is a narrow column
+      // that widens and fades as it rises, scrolling upward — like real heat
+      // shimmer off the pipes, never a full-screen smear over the car.
+      if (uHaze > 0.001) {
+        vec2 off = vec2(0.0);
+        for (int i = 0; i < 2; i++) {
+          vec2 ex = (i == 0) ? uExA : uExB;
+          vec2 d = (uv - ex) * vec2(uAspect, 1.0);
+          float h = d.y;
+          float body = smoothstep(-0.015, 0.02, h) * smoothstep(0.30, 0.05, h);
+          float width = 0.030 + h * 0.17;
+          float sway = sin(h * 26.0 - uTime * 9.0 + float(i) * 2.1) * 0.012;
+          float lat = smoothstep(width, width * 0.25, abs(d.x + sway));
+          float m = body * lat * uHaze * max(1.0 - h * 2.1, 0.15);
+          off += vec2(sin(uv.y * 320.0 - uTime * 34.0 + float(i) * 2.1),
+                      cos(uv.x * 260.0 + uTime * 27.0)) * 0.006 * m;
+        }
+        uv += off;
+      }
       vec3 col = texture2D(tDiffuse, uv).rgb;
-      // speed motion blur (radial zoom blur driven by speed + boost)
-      float amt = uSpeed * uSpeed * 0.5 + uBoost * 0.5;
-      if (amt > 0.002) {
-        vec2 dir = (uv - 0.5) * amt * 0.85;
-        vec3 acc = col;
-        acc += texture2D(tDiffuse, uv - dir * 0.22).rgb;
-        acc += texture2D(tDiffuse, uv - dir * 0.44).rgb;
-        acc += texture2D(tDiffuse, uv - dir * 0.66).rgb;
-        acc += texture2D(tDiffuse, uv - dir * 0.88).rgb;
-        acc += texture2D(tDiffuse, uv - dir * 1.10).rgb;
-        col = acc / 6.0;
+      // ---- motion blur: radial speed streaks on the PERIPHERY only ---------
+      // Ramps in near top speed / nitro; masked away from the screen centre and
+      // away from the car so the car and your focal point stay razor sharp.
+      float amt = smoothstep(0.55, 1.0, uSpeed) * 0.55 + uBoost * 0.45;
+      float per = smoothstep(0.16, 0.72, distance(uv, vec2(0.5)));
+      float carD = distance((uv - uCarUV) * vec2(uAspect, 1.0), vec2(0.0));
+      float m = amt * per * smoothstep(0.15, 0.34, carD);
+      if (m > 0.004) {
+        vec2 dir = uv - 0.5;
+        float jitter = hash(uv * 913.7 + fract(uTime) * 5.0);
+        vec3 acc = vec3(0.0); float wsum = 0.0;
+        for (int i = 0; i < 8; i++) {
+          float t = (float(i) + jitter) / 8.0;
+          float w = 1.0 - t * 0.55;
+          acc += texture2D(tDiffuse, uv - dir * m * 0.16 * t).rgb * w;
+          wsum += w;
+        }
+        col = acc / wsum;
+        // faint chromatic streak at the edges while boosting
+        float ca = uBoost * per * 0.0035;
+        col.r = mix(col.r, texture2D(tDiffuse, uv - dir * (m * 0.16 + ca)).r, 0.5);
+        col.b = mix(col.b, texture2D(tDiffuse, uv - dir * max(m * 0.16 - ca, 0.0)).b, 0.5);
       }
       // colour grade: punchy saturation, teal shadows, warm highlights
       float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
@@ -190,6 +219,21 @@ let lightsOn = false;
 const TINTS = {};
 for (const [id, cfg] of Object.entries(CAR_TYPES)) TINTS[id] = tintsFor(cfg);
 
+// ---------------------------------------------------------------- difficulty
+// Global rival intelligence. Each tier scales straight-line pace, cornering
+// confidence, braking anticipation, boost aggression, steering gain and the
+// chance of a small mistake. Per-driver personality (AI_DEFS.skill/vmaxScale)
+// is layered on top so the grid still has a pecking order.
+const DIFFICULTY = {
+  cruise: { label: 'Cruise', desc: 'Relaxed Sunday drivers', speed: 0.80, skill: 0.86, rubber: 0.00060, boost: 0.30, mistake: 0.55, steer: 1.7, apex: 0.35 },
+  racer:  { label: 'Racer', desc: 'Balanced club racers', speed: 0.90, skill: 0.93, rubber: 0.00042, boost: 0.60, mistake: 0.26, steer: 2.1, apex: 0.6 },
+  pro:    { label: 'Pro', desc: 'Sharp, aggressive pace', speed: 0.975, skill: 0.985, rubber: 0.00028, boost: 0.85, mistake: 0.07, steer: 2.5, apex: 0.85 },
+  legend: { label: 'Legend', desc: 'Ruthless qualifying pace', speed: 1.03, skill: 1.02, rubber: 0.00016, boost: 1.0, mistake: 0.0, steer: 2.9, apex: 1.0 },
+};
+let difficultyKey = 'racer';
+let difficulty = DIFFICULTY.racer;
+let prefsHadQuality = false;
+
 function makeCar(def, isPlayer) {
   const cfg = CAR_TYPES[def.type];
   // real SpotLights only for the player (AI cars keep emissive + cones)
@@ -226,6 +270,7 @@ function makeCar(def, isPlayer) {
     pitchSm: 0, rollSm: 0, longAcc: 0,
     popupT: 1, popupTarget: 1,
     exhaustAcc: 0, thudCd: 0, rpmNormHud: 0.15, drifting: false,
+    seed: Math.random() * 100, liftT: 0,
   };
 }
 
@@ -278,6 +323,7 @@ function rebuildPlayer() {
   lightsOn = false;
   setPopups(player.inst, 1);
   if (track && cars.length) placeGrid();
+  if (showroom) showroom.setCar(templates[selected.type], selected.tint);
 }
 
 // ---------------------------------------------------------------- physics
@@ -288,7 +334,7 @@ function stepCar(car, dt) {
   let vl = car.vel.x * cy - car.vel.z * sy;
   const offroad = Math.abs(car.dLat) > 6.7;
   car.boosting = !!(inp.boost && car.boost > 0.001 && vf > 2 && inp.throttle > 0);
-  const vmax = cfg.vmax * (car.boosting ? 1.16 : 1) * (car.def.vmaxScale || 1);
+  const vmax = cfg.vmax * (car.boosting ? 1.16 : 1) * (car.def.vmaxScale || 1) * (car.isPlayer ? 1 : difficulty.speed);
   let acc = 0;
   if (inp.throttle > 0) {
     acc += cfg.accel * inp.throttle * (1 - vf / Math.max(vmax, 1));
@@ -428,34 +474,67 @@ function stepCar(car, dt) {
 function aiThink(car, dt) {
   const inp = car.input;
   const vf = car.vf;
-  const rubber = 1 + clamp((player.progress - car.progress) * 0.00035, -0.05, 0.09);
-  const lookS = car.sMeters + 6 + Math.abs(vf) * 0.55;
-  const look = track.sampleAt(lookS);
-  let targetSpeed = Math.max(9, look.speed * car.def.skill * rubber);
-  // traffic ahead
-  let lane = car.def.lane;
+  const D = difficulty;
+  // rubber-band: catch-up when behind, ease off when ahead (weaker at high tiers
+  // so a fast rival can build a genuine gap instead of always hovering).
+  const gap = player.progress - car.progress;
+  const rubber = 1 + clamp(gap * D.rubber, gap > 0 ? -0.04 : -0.10, 0.10);
+
+  // Anticipatory braking: scan ahead across the braking distance and find the
+  // tightest corner we must be slow enough for *now* to still make it. This is
+  // the key "intelligence" upgrade — rivals brake before the Faro hairpin
+  // instead of reacting late and running wide.
+  const brakeDist = (vf * vf) / (2 * 13) + 10;
+  let cornerV = track.sampleAt(car.sMeters + 6 + vf * 0.5).speed;
+  for (let d = 8; d < brakeDist; d += 6) {
+    const sp = track.sampleAt(car.sMeters + d).speed;
+    const reachable = Math.sqrt(sp * sp + 2 * 13 * d); // speed we can scrub from
+    if (reachable < cornerV) cornerV = reachable;
+  }
+  let targetSpeed = Math.max(8, cornerV * car.def.skill * D.skill * rubber);
+
+  // Racing line: aim at the apex (inside of the upcoming corner), blended with
+  // the driver's assigned lane so the grid keeps its spread.
+  const a = track.sampleAt(car.sMeters + 4);
+  const b = track.sampleAt(car.sMeters + 24);
+  const turn = a.tx * b.tz - a.tz * b.tx; // <0 = left turn, inside = +d
+  const apexLane = -Math.sign(turn) * 2.3 * D.apex;
+  let lane = lerp(apexLane, car.def.lane, 0.35);
+
+  // traffic ahead — match speed and pick an overtaking side
   for (const o of cars) {
     if (o === car) continue;
     let ds = o.sMeters - car.sMeters;
     if (ds > track.length / 2) ds -= track.length;
     if (ds < -track.length / 2) ds += track.length;
-    if (ds > 0 && ds < 15 && Math.abs(o.dLat - car.dLat) < 1.9) {
+    if (ds > 0 && ds < 16 && Math.abs(o.dLat - car.dLat) < 2.0) {
       targetSpeed = Math.min(targetSpeed, Math.max(8, o.vf * 0.99));
-      lane = clamp(o.dLat > 0 ? o.dLat - 3.4 : o.dLat + 3.4, -4.3, 4.3);
+      const side = o.dLat > 0 ? o.dLat - 3.4 : o.dLat + 3.4;
+      lane = clamp(side, -4.3, 4.3);
       if (ds < 7) targetSpeed = Math.min(targetSpeed, Math.max(7, o.vf * 0.9));
     }
   }
-  // gentle return to base lane
-  lane = lerp(lane, car.def.lane, 0.35);
-  const ahead = track.sampleAt(car.sMeters + 7 + Math.abs(vf) * 0.5);
+  lane = clamp(lane, -4.4, 4.4);
+
+  const ahead = track.sampleAt(car.sMeters + 7 + vf * 0.5);
   const txp = ahead.x + ahead.lx * lane, tzp = ahead.z + ahead.lz * lane;
   const desiredYaw = Math.atan2(txp - car.pos.x, tzp - car.pos.z);
   const angDiff = wrapAngle(desiredYaw - car.yaw);
-  inp.steer = clamp(angDiff * 2.4, -1, 1);
-  inp.throttle = vf < targetSpeed ? 1 : 0;
+
+  // small mistakes at low tiers: steering wobble + occasional throttle lift
+  let wobble = 0;
+  if (D.mistake > 0) {
+    wobble = Math.sin(elapsed * 1.7 + car.seed) * D.mistake * 0.22;
+    if (car.liftT <= 0 && Math.random() < D.mistake * 0.006) car.liftT = 0.35 + Math.random() * 0.3;
+  }
+  if (car.liftT > 0) car.liftT -= dt;
+
+  inp.steer = clamp(angDiff * D.steer + wobble, -1, 1);
+  inp.throttle = (vf < targetSpeed && car.liftT <= 0) ? 1 : 0;
   inp.brake = vf > targetSpeed + 2 ? clamp((vf - targetSpeed) / 7, 0, 1) : 0;
-  inp.handbrake = look.speed < 16 && vf > 19 && Math.abs(angDiff) > 0.45 && car.def.skill > 0.985;
-  inp.boost = !!(car.boost > 0.45 && vf > targetSpeed - 3 && look.speed > 42);
+  inp.handbrake = cornerV < 16 && vf > 19 && Math.abs(angDiff) > 0.45 && car.def.skill * D.skill > 0.985;
+  // boost on straights only, gated by aggression; save a little for corner exit
+  inp.boost = !!(car.boost > (0.55 - D.boost * 0.3) && vf > targetSpeed - 3 && cornerV > 42 && D.boost > 0.2);
 }
 
 function carCarCollisions() {
@@ -598,8 +677,16 @@ addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (e.code === 'KeyM') { audio.setMuted(!audio.muted); }
   if (e.code === 'KeyC' && (mode === 'race' || mode === 'countdown')) { camMode = (camMode + 1) % 3; }
-  if (e.code === 'KeyH' && (mode === 'menu' || mode === 'race' || mode === 'countdown')) toggleLights();
-  if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
+  if (e.code === 'KeyH' && mode === 'menu') {
+    const on = showroom?.toggleLights();
+    $('toolLights').setAttribute('aria-pressed', String(!!on));
+  } else if (e.code === 'KeyH' && (mode === 'race' || mode === 'countdown')) toggleLights();
+  if (mode === 'menu' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {
+    stepCarSelection(e.code === 'ArrowLeft' ? -1 : 1);
+  }
+  if (e.code === 'Escape' && !$('controlsOverlay').classList.contains('hidden')) {
+    $('controlsOverlay').classList.add('hidden');
+  } else if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
   if (e.code === 'KeyR' && (mode === 'race' || mode === 'finished' || mode === 'paused')) {
     $('pauseOverlay').classList.add('hidden');
     startRace();
@@ -719,8 +806,9 @@ function finishRace() {
   }).join('');
   const laps = player.lapTimes.map((t, i) => `Lap ${i + 1}: ${fmtTime(t)}`).join(' · ');
   $('lapList').innerHTML = laps +
-    (player.driftScore > 0 ? `<br>💨 Drift score: <b style="color:#7ee6ff">${Math.round(player.driftScore).toLocaleString()}</b>` : '') +
-    (isFinite(player.bestLap) ? `<br>Best lap: <b style="color:#ffd23c">${fmtTime(player.bestLap)}</b>` : '');
+    (player.driftScore > 0 ? `<br>💨 Drift score: <b>${Math.round(player.driftScore).toLocaleString()}</b>` : '') +
+    (isFinite(player.bestLap) ? `<br>Best lap: <b style="color:var(--blue)">${fmtTime(player.bestLap)}</b>` : '') +
+    `<br>Rivals: <b>${difficulty.label}</b> · ${difficulty.desc}`;
   $('resultsOverlay').classList.remove('hidden');
   if (place <= 2) audio.fanfare();
 }
@@ -728,12 +816,14 @@ function finishRace() {
 function toMenu() {
   $('resultsOverlay').classList.add('hidden');
   $('pauseOverlay').classList.add('hidden');
+  $('controlsOverlay').classList.add('hidden');
   $('hud').classList.add('hidden');
   $('menu').classList.remove('hidden');
   resetRace();
   mode = 'menu';
   setLights(player.inst, false);
   lightsOn = false;
+  showroom?.setCar(templates[selected.type], selected.tint);
 }
 
 // ---------------------------------------------------------------- HUD
@@ -893,50 +983,151 @@ function updateCamera(dt) {
   }
 }
 
-// ---------------------------------------------------------------- menu wiring
-function buildGarage() {
-  const list = $('carList');
-  list.innerHTML = '';
-  for (const cfg of Object.values(CAR_TYPES)) {
-    const card = document.createElement('button');
-    card.className = 'car-card' + (cfg.id === selected.type ? ' sel' : '');
-    card.dataset.car = cfg.id;
-    card.innerHTML = `<div class="nm">${cfg.icon} ${cfg.name}</div>
-      <div class="tg">${cfg.tag}</div>
-      <div class="sp">${cfg.len.toFixed(2)} M · ${cfg.engine} · ${cfg.kmh} KM/H · CLEARCOAT PBR</div>`;
-    card.addEventListener('click', () => {
-      list.querySelectorAll('.car-card').forEach((c) => c.classList.remove('sel'));
-      card.classList.add('sel');
-      selected.type = cfg.id;
-      selected.tint = TINTS[cfg.id][0].v;
-      buildSwatches();
-      rebuildPlayer();
-    });
-    list.appendChild(card);
-  }
+// ---------------------------------------------------------------- garage wiring
+const CAR_ORDER = Object.keys(CAR_TYPES);
+let showroom = null;
+
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  const t = f > 0 ? 255 : 0, p = Math.abs(f);
+  r = Math.round(r + (t - r) * p); g = Math.round(g + (t - g) * p); b = Math.round(b + (t - b) * p);
+  return `rgb(${r},${g},${b})`;
 }
-$('qualityBadge').style.cursor = 'pointer';
-$('qualityBadge').title = 'Click to cycle quality';
-$('qualityBadge').addEventListener('click', () => {
-  userTier = (userTier + 1) % QUALITY.length;
-  applyQuality(userTier);
-});
+
+function savePrefs() {
+  try {
+    localStorage.setItem('scgp-prefs', JSON.stringify({
+      car: selected.type, tint: TINTS[selected.type].findIndex((t) => t.v === selected.tint),
+      diff: difficultyKey, quality: userTier,
+    }));
+  } catch (e) { /* private mode */ }
+}
+function loadPrefs() {
+  try {
+    const p = JSON.parse(localStorage.getItem('scgp-prefs') || '{}');
+    if (p.car && CAR_TYPES[p.car]) selected.type = p.car;
+    if (p.diff && DIFFICULTY[p.diff]) { difficultyKey = p.diff; difficulty = DIFFICULTY[p.diff]; }
+    if (Number.isInteger(p.quality) && p.quality >= 0 && p.quality < QUALITY.length) { userTier = p.quality; prefsHadQuality = true; }
+    if (Number.isInteger(p.tint) && p.tint >= 0 && p.tint < TINTS[selected.type].length) selected.tint = TINTS[selected.type][p.tint].v;
+    else selected.tint = TINTS[selected.type][0].v;
+  } catch (e) { selected.tint = TINTS[selected.type][0].v; }
+}
+
+function updateCarInfo() {
+  const cfg = CAR_TYPES[selected.type];
+  const idx = CAR_ORDER.indexOf(selected.type);
+  $('carName').textContent = `${cfg.icon} ${cfg.name}`;
+  $('carTag').textContent = cfg.tag;
+  $('carCount').textContent = `${String(idx + 1).padStart(2, '0')} / ${CAR_ORDER.length}`;
+  const zeroTo100 = (27.8 / cfg.accel * 1.35).toFixed(1);
+  $('specRow').innerHTML =
+    `<span>VMAX <b>${cfg.kmh}</b></span><span>0–100 <b>${zeroTo100}s</b></span>` +
+    `<span><b>${cfg.len.toFixed(2)}</b>m</span><span><b>${cfg.engine}</b></span>`;
+  document.querySelectorAll('.carDot').forEach((d, i) => d.classList.toggle('sel', i === idx));
+  const hasPopups = templates[selected.type] && Object.keys(templates[selected.type].rigInfo.popups).length > 0;
+  $('toolPopups').hidden = !hasPopups;
+}
+
+function selectCar(id, keepTint) {
+  selected.type = id;
+  if (!keepTint) selected.tint = TINTS[id][0].v;
+  updateCarInfo();
+  buildSwatches();
+  rebuildPlayer();
+  savePrefs();
+}
+function stepCarSelection(dir) {
+  const idx = (CAR_ORDER.indexOf(selected.type) + dir + CAR_ORDER.length) % CAR_ORDER.length;
+  selectCar(CAR_ORDER[idx]);
+}
+
+function buildGarage() {
+  const dots = $('carDots');
+  dots.innerHTML = '';
+  CAR_ORDER.forEach((id, i) => {
+    const d = document.createElement('button');
+    d.className = 'carDot';
+    d.title = CAR_TYPES[id].name;
+    d.addEventListener('click', () => selectCar(id));
+    dots.appendChild(d);
+  });
+  $('carPrev').addEventListener('click', () => stepCarSelection(-1));
+  $('carNext').addEventListener('click', () => stepCarSelection(1));
+
+  // camera presets
+  document.querySelectorAll('#camPresets .preset').forEach((b) => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('#camPresets .preset').forEach((x) => x.classList.remove('sel'));
+      b.classList.add('sel');
+      showroom?.preset(b.dataset.cam);
+    });
+  });
+  // difficulty presets
+  document.querySelectorAll('#diffPresets .preset').forEach((b) => {
+    b.classList.toggle('sel', b.dataset.diff === difficultyKey);
+    b.addEventListener('click', () => {
+      difficultyKey = b.dataset.diff;
+      difficulty = DIFFICULTY[difficultyKey];
+      document.querySelectorAll('#diffPresets .preset').forEach((x) => x.classList.remove('sel'));
+      b.classList.add('sel');
+      $('diffDesc').textContent = difficulty.desc;
+      savePrefs();
+    });
+  });
+  $('diffDesc').textContent = difficulty.desc;
+
+  // showroom tools
+  $('toolSpin').addEventListener('click', () => {
+    const on = showroom?.toggleSpin();
+    $('toolSpin').setAttribute('aria-pressed', String(!!on));
+  });
+  $('toolLights').addEventListener('click', () => {
+    const on = showroom?.toggleLights();
+    $('toolLights').setAttribute('aria-pressed', String(!!on));
+  });
+  $('toolPopups').addEventListener('click', () => {
+    const on = showroom?.togglePopups();
+    $('toolPopups').setAttribute('aria-pressed', String(!!on));
+  });
+  $('toolReset').addEventListener('click', () => {
+    showroom?.resetView();
+    document.querySelectorAll('#camPresets .preset').forEach((x) => x.classList.toggle('sel', x.dataset.cam === 'front'));
+  });
+
+  // controls sheet
+  $('controlsBtn').addEventListener('click', () => $('controlsOverlay').classList.remove('hidden'));
+  $('controlsClose').addEventListener('click', () => $('controlsOverlay').classList.add('hidden'));
+
+  $('qualityBadge').addEventListener('click', () => {
+    userTier = (userTier + 1) % QUALITY.length;
+    applyQuality(userTier);
+    savePrefs();
+  });
+}
 function buildSwatches() {
   const wrap = $('swatches');
   wrap.innerHTML = '';
+  const curIdx = TINTS[selected.type].findIndex((t) => t.v === selected.tint);
   TINTS[selected.type].forEach((t, i) => {
     const b = document.createElement('button');
-    b.className = 'sw' + (i === 0 ? ' sel' : '');
-    b.style.background = t.css;
+    b.className = 'sw' + (i === (curIdx < 0 ? 0 : curIdx) ? ' sel' : '');
+    // glossy studio chip: highlight + three-stop paint gradient
+    b.style.setProperty('--a', shade(t.css, 0.45));
+    b.style.setProperty('--b', t.css);
+    b.style.setProperty('--c', shade(t.css, -0.35));
     b.title = t.label;
     b.addEventListener('click', () => {
       wrap.querySelectorAll('.sw').forEach((s) => s.classList.remove('sel'));
       b.classList.add('sel');
       selected.tint = t.v;
+      $('paintName').textContent = t.label;
       rebuildPlayer();
+      savePrefs();
     });
     wrap.appendChild(b);
   });
+  $('paintName').textContent = TINTS[selected.type][curIdx < 0 ? 0 : curIdx].label;
 }
 $('startBtn').addEventListener('click', () => {
   audio.init();
@@ -967,10 +1158,11 @@ async function init() {
   setLoad(0.94, 'Lining up the grid…');
   await nextFrame();
   for (const def of AI_DEFS) cars.push(makeCar(def, false));
+  loadPrefs();
+  showroom = new Showroom(renderer);
+  showroom.attach(renderer.domElement, () => mode === 'menu');
   buildGarage();
-  buildSwatches();
-  selected.tint = TINTS.tidewater[0].v;
-  rebuildPlayer();
+  selectCar(selected.type, true);
   placeGrid();
   buildMinimapBase();
   setPopups(player.inst, 1);
@@ -980,9 +1172,9 @@ async function init() {
   $('menu').classList.remove('hidden');
   const sb = $('startBtn');
   sb.disabled = false;
-  sb.textContent = '🏁 START RACE';
+  sb.textContent = 'START RACE →';
   mode = 'menu';
-  userTier = guessTier();
+  if (!prefsHadQuality) userTier = guessTier();
   applyQuality(userTier);
   onResize();
   requestAnimationFrame(mainLoop);
@@ -994,6 +1186,7 @@ function onResize() {
   renderer.setSize(innerWidth, innerHeight);
   composer.setSize(innerWidth, innerHeight);
   gradePass.uniforms.uAspect.value = innerWidth / innerHeight;
+  showroom?.resize(innerWidth, innerHeight);
 }
 addEventListener('resize', onResize);
 
@@ -1024,6 +1217,12 @@ function mainLoop(ts) {
   if (badgeTimer > 2) {
     badgeTimer = 0;
     $('qualityBadge').textContent = `QUALITY ${QUALITY[qualityTier].name}${qualityTier !== userTier ? ' (AUTO)' : ''} · ${Math.round(fpsEMA)} FPS`;
+  }
+
+  // garage: render the studio turntable instead of the world (cheap + clean)
+  if (mode === 'menu') {
+    if (showroom) { showroom.update(dt); showroom.render(renderer); }
+    return;
   }
 
   if (mode === 'countdown') {
@@ -1101,8 +1300,15 @@ function mainLoop(ts) {
     _v3.set(player.pos.x - Math.sin(player.yaw) * 3.4, player.pos.y + 0.25, player.pos.z - Math.cos(player.yaw) * 3.4).project(camera);
     gu.uCarUV.value.set(_v3.x * 0.5 + 0.5, _v3.y * 0.5 + 0.5);
     // heat haze only while nitro is firing — never during normal driving
-    const hazeTarget = (mode === 'race' || mode === 'finished') && _v3.z < 1 && player.boosting ? 0.55 : 0;
+    const hazeTarget = (mode === 'race' || mode === 'finished') && _v3.z < 1 && player.boosting ? 0.85 : 0;
     gu.uHaze.value += (hazeTarget - gu.uHaze.value) * Math.min(1, dt * (player.boosting ? 6 : 3));
+    // project the two exhaust tips to screen space for the plume anchors
+    player.group.updateMatrixWorld(true);
+    const exs = player.cfg.exhaust;
+    _v1.set(exs[0][0], exs[0][1], exs[0][2]).applyMatrix4(player.inst.group.matrixWorld).project(camera);
+    gu.uExA.value.set(_v1.z < 1 ? _v1.x * 0.5 + 0.5 : -10, _v1.z < 1 ? _v1.y * 0.5 + 0.5 : -10);
+    _v1.set(exs[1][0], exs[1][1], exs[1][2]).applyMatrix4(player.inst.group.matrixWorld).project(camera);
+    gu.uExB.value.set(_v1.z < 1 ? _v1.x * 0.5 + 0.5 : -10, _v1.z < 1 ? _v1.y * 0.5 + 0.5 : -10);
   }
   if (bokehPass.enabled && player) {
     bokehPass.uniforms['focus'].value = camera.position.distanceTo(player.pos);

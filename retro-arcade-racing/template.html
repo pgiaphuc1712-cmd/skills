@@ -5,76 +5,124 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>SUNSET COAST GP — Retro Arcade Racing</title>
 <style>
-  * { margin:0; padding:0; box-sizing:border-box; }
-  html,body { width:100%; height:100%; overflow:hidden; background:#0b1020;
-    font-family:"Arial Black","Segoe UI",system-ui,sans-serif; -webkit-user-select:none; user-select:none; }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#c5ced7;
+    font-family:"Segoe UI",system-ui,Arial,sans-serif; -webkit-user-select:none; user-select:none;
+    -webkit-font-smoothing:antialiased; }
   #app { position:fixed; inset:0; }
   #app canvas { display:block; }
   .hidden { display:none !important; }
+  button { font:inherit; cursor:pointer; border:0; background:none; color:inherit;
+    transition:background .16s, color .16s, box-shadow .16s, transform .16s; }
+  button:active:not(:disabled) { transform:scale(.96); }
+  button:disabled { opacity:.45; cursor:wait; }
 
-  /* ---------- loading ---------- */
+  /* ---------- studio design tokens (from the Car Design Studio pages) ---------- */
+  :root { --ink:#111c2b; --gray:#556475; --blue:#065fe5; --line:#101d2a23;
+    --paper:#f7f9fbed; --outer:clamp(18px,3vw,56px);
+    --shadow:0 10px 31px -9px #202c422b, 0 2px 3px #1c294611; }
+  .caps { font-family:ui-monospace,"Cascadia Mono",Consolas,monospace; font-size:10.5px; font-weight:500;
+    letter-spacing:.13em; text-transform:uppercase; color:#45546a; }
+  .neutral { background:#fff9; border:1px solid #ffffff92; box-shadow:0 1px 3px #1d2c4612;
+    color:var(--ink); border-radius:40px; font-weight:700; }
+  .neutral:hover { background:#fff; }
+  .primary { color:#f8fbff; background:var(--ink); box-shadow:0 4px 13px #1e30421a;
+    border-radius:40px; font-weight:800; }
+  .primary:hover:not(:disabled) { background:#2b3e54; }
+
+  /* ---------- loading (studio stage) ---------- */
   #loading { position:fixed; inset:0; z-index:60; display:flex; flex-direction:column;
-    align-items:center; justify-content:center; gap:18px;
-    background:linear-gradient(180deg,#1a2350 0%, #5b2a72 45%, #ff7a29 78%, #ffb133 100%); }
-  #loadTitle { font-size:clamp(34px,7vw,76px); font-weight:900; font-style:italic; letter-spacing:2px;
-    color:#fff; text-shadow:0 4px 0 #c22e7a, 0 8px 24px rgba(0,0,0,.45); text-align:center; line-height:.95; }
-  #loadTitle .sun { background:linear-gradient(180deg,#ffe259,#ff7a29 55%,#ff3d7e);
-    -webkit-background-clip:text; background-clip:text; color:transparent; }
-  #loadBarWrap { width:min(520px,80vw); height:16px; border:3px solid #fff; border-radius:9px; overflow:hidden;
-    background:rgba(0,0,0,.35); box-shadow:0 4px 18px rgba(0,0,0,.4); }
-  #loadBarFill { height:100%; width:0%; background:repeating-linear-gradient(45deg,#ffd23c 0 14px,#ff8c1e 14px 28px);
-    transition:width .25s ease; }
-  #loadMsg { color:#fff; font-size:15px; font-weight:700; letter-spacing:1px; text-shadow:0 2px 8px rgba(0,0,0,.6); }
-  #loadTip { color:#ffe9c9; font-size:12px; font-weight:700; opacity:.9; }
+    align-items:center; justify-content:center; gap:20px; color:var(--ink);
+    background:linear-gradient(177deg,#c3cbd4 0%,#d9e1ea 26%,#e4e9ee 47%,#d9dfe5 51%,#bcc5cf 100%); }
+  #loading:before { content:''; position:absolute; inset:0; pointer-events:none;
+    background:radial-gradient(ellipse 71% 78% at 50% 46%, #fff9 0%, #f7fbff69 49%, #b9c3d00d 100%); }
+  #loadTitle { position:relative; font-size:clamp(34px,6.4vw,68px); font-weight:900; font-style:italic;
+    letter-spacing:-.03em; text-align:center; line-height:.95; transform:scaleX(1.03); }
+  #loadTitle .sun { color:var(--blue); }
+  #loadBarWrap { position:relative; width:min(480px,78vw); height:12px; border-radius:8px; overflow:hidden;
+    background:#ffffffa8; border:1px solid #ffffffd8; box-shadow:var(--shadow); }
+  #loadBarFill { height:100%; width:0%; border-radius:8px;
+    background:linear-gradient(90deg,#065fe5,#3f8cff); transition:width .25s ease; }
+  #loadMsg { position:relative; color:var(--ink); font-size:14px; font-weight:700; }
+  #loadTip { position:relative; color:var(--gray); font-size:12px; font-weight:600; }
 
-  /* ---------- menu ---------- */
-  #menu { position:fixed; inset:0; z-index:50; display:flex; align-items:flex-end;
-    background:linear-gradient(90deg, rgba(8,10,26,.78) 0%, rgba(8,10,26,.45) 46%, rgba(8,10,26,0) 78%);
-    pointer-events:none; }
-  #menuInner { pointer-events:auto; width:min(560px,96vw); max-height:94vh; overflow-y:auto;
-    margin:0 0 18px 18px; padding:20px 22px 18px; border-radius:18px;
-    background:linear-gradient(165deg, rgba(16,20,44,.92), rgba(28,16,52,.88));
-    border:2px solid rgba(255,179,51,.55); box-shadow:0 18px 50px rgba(0,0,0,.55); color:#fff; }
-  #menuTitle { font-size:clamp(30px,5.4vw,46px); font-weight:900; font-style:italic; line-height:.92; letter-spacing:1px; }
-  #menuTitle .sun { background:linear-gradient(180deg,#ffe259,#ff7a29 55%,#ff3d7e);
-    -webkit-background-clip:text; background-clip:text; color:transparent; }
-  #menuSub { font-size:12.5px; font-weight:700; letter-spacing:2px; color:#ffd9a0; margin:6px 0 16px; }
-  #carList { max-height:36vh; overflow-y:auto; display:flex; flex-direction:column; gap:8px;
-    padding-right:6px; margin-bottom:4px; scrollbar-width:thin; scrollbar-color:#ffb133 rgba(255,255,255,.12); }
-  #carList::-webkit-scrollbar { width:8px; }
-  #carList::-webkit-scrollbar-thumb { background:#ffb133; border-radius:4px; }
-  #carList::-webkit-scrollbar-track { background:rgba(255,255,255,.10); border-radius:4px; }
-  .car-card { width:100%; text-align:left; cursor:pointer; color:#fff; border:2px solid rgba(255,255,255,.22);
-    background:rgba(255,255,255,.06); border-radius:14px; padding:11px 14px; margin-bottom:10px;
-    font-family:inherit; transition:all .15s ease; }
-  .car-card:hover { background:rgba(255,255,255,.12); transform:translateX(3px); }
-  .car-card.sel { border-color:#ffb133; background:linear-gradient(90deg, rgba(255,122,41,.28), rgba(255,61,126,.16));
-    box-shadow:0 0 0 2px rgba(255,179,51,.35), 0 8px 22px rgba(0,0,0,.35); }
-  .car-card .nm { font-size:19px; font-weight:900; font-style:italic; letter-spacing:.5px; }
-  .car-card .tg { font-size:11.5px; font-weight:700; color:#cfe2ff; margin-top:2px; font-family:"Segoe UI",system-ui,sans-serif; }
-  .car-card .sp { font-size:11px; font-weight:700; color:#ffd23c; margin-top:3px; letter-spacing:1px; }
-  .swLabel { font-size:11px; font-weight:900; letter-spacing:2px; color:#ffd9a0; margin:12px 0 7px; }
-  #swatches { display:flex; gap:9px; flex-wrap:wrap; margin-bottom:14px; }
-  .sw { width:32px; height:32px; border-radius:50%; border:3px solid rgba(255,255,255,.75); cursor:pointer;
-    box-shadow:0 3px 8px rgba(0,0,0,.45); transition:transform .12s ease; }
-  .sw:hover { transform:scale(1.15); }
-  .sw.sel { border-color:#ffd23c; box-shadow:0 0 0 3px rgba(255,210,60,.5), 0 3px 8px rgba(0,0,0,.45); transform:scale(1.12); }
-  #startBtn { width:100%; padding:15px 0; border:none; border-radius:13px; cursor:pointer;
-    font-family:inherit; font-size:21px; font-weight:900; font-style:italic; letter-spacing:2px; color:#fff;
-    background:linear-gradient(90deg,#ff7a29,#ff3d7e,#7a3cff); box-shadow:0 8px 24px rgba(255,61,126,.45);
-    transition:all .15s ease; }
-  #startBtn:hover:not(:disabled) { transform:translateY(-2px) scale(1.01); box-shadow:0 12px 30px rgba(255,61,126,.6); }
-  #startBtn:disabled { opacity:.45; cursor:wait; filter:grayscale(.6); }
-  #controlsGrid { display:grid; grid-template-columns:1fr 1fr; gap:4px 14px; margin-top:14px;
-    font-size:11.5px; font-weight:700; color:#dbe7ff; font-family:"Segoe UI",system-ui,sans-serif; }
-  #controlsGrid b { color:#ffd23c; font-family:"Arial Black",sans-serif; font-size:11px; }
-  #menuFoot { margin-top:12px; font-size:10.5px; color:#9fb4d8; font-weight:700; line-height:1.5;
-    font-family:"Segoe UI",system-ui,sans-serif; }
-  #qualityBadge { display:inline-block; margin-top:8px; padding:3px 10px; border-radius:999px;
-    background:rgba(46,224,111,.18); border:1px solid #2ee06f; color:#8dffb8; font-size:10.5px; font-weight:900; letter-spacing:1px; }
+  /* ---------- garage menu (Ignition Studio layout) ---------- */
+  #menu { position:fixed; inset:0; z-index:50; pointer-events:none; color:var(--ink); }
+  #menu .top { position:absolute; top:clamp(16px,3.4vh,44px); left:var(--outer); right:var(--outer);
+    display:flex; align-items:center; justify-content:space-between; gap:14px; z-index:4; }
+  .brand { display:flex; align-items:center; min-width:0; }
+  .word { font-size:clamp(22px,2.6vw,40px); font-weight:900; font-style:italic; letter-spacing:-.04em;
+    line-height:1; transform:scaleX(1.04); transform-origin:left; white-space:nowrap; }
+  .word span { color:var(--blue); margin-left:5px; }
+  .brand .sub { padding:4px 0 4px 18px; margin-left:16px; border-left:1px solid #22385144;
+    display:flex; flex-direction:column; gap:3px; }
+  .topnav { display:flex; align-items:center; gap:10px; pointer-events:auto; flex:none; }
+  .topnav button { display:flex; align-items:center; gap:8px; padding:0 17px; min-height:40px; font-size:13px; }
+  #startBtn { letter-spacing:.02em; font-style:italic; font-size:14px; padding:0 24px; }
+
+  .tools { position:absolute; right:var(--outer); top:50%; transform:translateY(-50%);
+    display:flex; flex-direction:column; gap:10px; z-index:4; pointer-events:auto; }
+  .tool { position:relative; width:45px; height:45px; border-radius:50%; background:#ffffffbd;
+    display:grid; place-items:center; box-shadow:0 2px 5px #23364f13, 0 6px 18px -5px #17284213;
+    border:1px solid #ffffffd9; color:var(--ink); }
+  .tool svg { width:21px; height:21px; stroke:currentColor; stroke-width:1.65;
+    stroke-linejoin:round; stroke-linecap:round; fill:none; pointer-events:none; }
+  .tool:hover { background:#fff; }
+  .tool[aria-pressed=true] { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .tool::before { content:attr(data-hint); font-size:12px; font-weight:650; position:absolute;
+    right:calc(100% + 11px); top:50%; white-space:nowrap; background:var(--ink); color:#fff;
+    box-shadow:var(--shadow); border-radius:8px; padding:8px 12px;
+    transform:translate(6px,-50%); opacity:0; transition:opacity .12s, transform .12s; pointer-events:none; }
+  @media (hover:hover) { .tool:hover::before { opacity:1; transform:translate(0,-50%); } }
+
+  .dock { position:absolute; bottom:clamp(14px,3.4vh,40px); left:50%; transform:translateX(-50%);
+    display:flex; align-items:stretch; justify-content:center; gap:clamp(16px,2.4vw,36px);
+    padding:18px 24px 19px; border:1px solid #ffffffd8; background:#fcfdffdf;
+    box-shadow:0 10px 28px -8px #19324824, 0 2px 6px #233b5312; border-radius:21px;
+    backdrop-filter:blur(22px); max-width:calc(100vw - 2*var(--outer)); z-index:3; pointer-events:auto; }
+  .well { display:flex; flex-direction:column; gap:11px; justify-content:center; min-width:0; }
+  .vdiv { width:1px; background:var(--line); flex:none; }
+  .well-head { display:flex; gap:10px; align-items:center; justify-content:space-between; min-height:16px; }
+  .well-head .value { font-size:12.5px; font-weight:770; letter-spacing:-.01em; }
+
+  .carPick { display:flex; align-items:center; gap:12px; }
+  .navBtn { width:38px; height:38px; flex:none; border-radius:50%; background:#e9edf3; color:var(--ink);
+    font-size:22px; font-weight:800; display:grid; place-items:center; line-height:1; }
+  .navBtn:hover { background:#dfe5ec; }
+  .carId { text-align:center; min-width:210px; }
+  #carName { font-size:21px; font-weight:900; font-style:italic; letter-spacing:-.03em; line-height:1.05; white-space:nowrap; }
+  #carTag { font-size:11px; font-weight:600; color:var(--gray); margin-top:3px;
+    max-width:250px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #carDots { display:flex; gap:5px; justify-content:center; margin-top:8px; }
+  .carDot { width:8px; height:8px; border-radius:5px; background:#b6c0cc; padding:0; transition:all .18s; }
+  .carDot:hover { background:#8d9aab; }
+  .carDot.sel { width:20px; background:var(--blue); }
+  #specRow { display:flex; gap:14px; justify-content:center; font-family:ui-monospace,Consolas,monospace;
+    font-size:10.5px; letter-spacing:.06em; color:#45546a; text-transform:uppercase; }
+  #specRow b { color:var(--ink); font-weight:700; }
+
+  .finishes { display:flex; align-items:center; gap:12px; min-height:37px; }
+  .sw { width:31px; height:31px; border-radius:50%; position:relative; flex:none; padding:0;
+    background:radial-gradient(ellipse 85% 69% at 31% 3%, #fff9 0%, #fff2 60%, #fff0 96%),
+      linear-gradient(165deg, var(--a) 8%, var(--b) 51%, var(--c) 58%, var(--b) 106%);
+    box-shadow:0 1px 3px #1f31532e, inset 0 0 0 1px #14284419; transition:scale .18s; }
+  .sw:hover { scale:1.09; }
+  .sw:after { content:''; display:block; position:absolute; inset:-5px; border-radius:50%;
+    border:2px solid transparent; transition:border-color .2s; }
+  .sw.sel:after { border-color:var(--blue); }
+
+  .presets { display:flex; align-items:center; gap:3px; }
+  .preset { border-radius:10px; height:35px; white-space:nowrap; font-size:12.5px; font-weight:700;
+    letter-spacing:-.015em; padding:0 13px; color:var(--ink); }
+  .preset:hover { background:#dfe5ea; }
+  .preset.sel { background:var(--ink); color:#fff; box-shadow:0 2px 5px #12192024; }
+  .hint { display:flex; align-items:center; gap:6px; font-weight:590; font-size:11.5px; color:#586475; white-space:nowrap; }
+  #diffDesc { color:var(--gray); font-weight:600; font-size:11.5px; max-width:190px;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
   /* ---------- HUD ---------- */
-  #hud { position:fixed; inset:0; z-index:20; pointer-events:none; color:#fff; }
+  #hud { position:fixed; inset:0; z-index:20; pointer-events:none; color:#fff;
+    font-family:"Arial Black","Segoe UI",system-ui,sans-serif; }
   #topLeft { position:absolute; top:14px; left:16px; }
   #logoMini { font-size:15px; font-weight:900; font-style:italic; letter-spacing:1px;
     text-shadow:0 2px 0 rgba(194,46,122,.9), 0 3px 10px rgba(0,0,0,.6); }
@@ -133,27 +181,33 @@
     font-size:22px; font-weight:900; font-style:italic; color:#ffb133; opacity:0; transition:opacity .2s;
     text-shadow:0 3px 12px rgba(0,0,0,.75); }
 
-  /* ---------- overlays ---------- */
+  /* ---------- overlays (studio paper sheets) ---------- */
   .overlay { position:fixed; inset:0; z-index:55; display:flex; align-items:center; justify-content:center;
-    background:rgba(8,10,26,.62); backdrop-filter:blur(4px); }
-  .panel { width:min(560px,92vw); max-height:92vh; overflow-y:auto; border-radius:18px; padding:26px 28px;
-    background:linear-gradient(165deg, rgba(16,20,44,.96), rgba(28,16,52,.94));
-    border:2px solid rgba(255,179,51,.55); box-shadow:0 22px 60px rgba(0,0,0,.6); color:#fff; text-align:center; }
-  .panel h2 { font-size:38px; font-weight:900; font-style:italic; letter-spacing:1px; }
-  .panel h2 .sun { background:linear-gradient(180deg,#ffe259,#ff7a29 55%,#ff3d7e);
-    -webkit-background-clip:text; background-clip:text; color:transparent; }
-  .bigBtn { display:inline-block; margin:8px 6px 0; padding:13px 34px; border:none; border-radius:12px; cursor:pointer;
-    font-family:inherit; font-size:16px; font-weight:900; font-style:italic; letter-spacing:1.5px; color:#fff;
-    background:linear-gradient(90deg,#ff7a29,#ff3d7e); box-shadow:0 8px 22px rgba(255,61,126,.4); transition:all .15s; }
-  .bigBtn:hover { transform:translateY(-2px); }
-  .bigBtn.alt { background:linear-gradient(90deg,#1c6fe8,#22b8ff); box-shadow:0 8px 22px rgba(28,111,232,.4); }
-  table.res { width:100%; border-collapse:collapse; margin:16px 0 6px; font-size:15px; }
-  table.res th { color:#ffb133; font-size:11px; letter-spacing:2px; padding:6px 4px; border-bottom:2px solid rgba(255,255,255,.25); }
-  table.res td { padding:7px 4px; border-bottom:1px solid rgba(255,255,255,.12); font-weight:700; }
-  table.res tr.me td { background:rgba(255,179,51,.16); color:#ffd23c; }
+    background:#111c2d85; backdrop-filter:blur(6px); padding:17px; color:var(--ink); }
+  .panel { width:min(560px,94vw); max-height:92vh; overflow-y:auto; border-radius:23px; padding:26px 28px;
+    background:#f8faff; border:1px solid #ffffffaa; box-shadow:0 30px 100px #09142638; text-align:center; }
+  .panel h2 { font-size:34px; font-weight:900; font-style:italic; letter-spacing:-.03em; }
+  .panel h2 .sun { color:var(--blue); }
+  .bigBtn { display:inline-block; margin:10px 6px 0; padding:13px 32px; border-radius:12px;
+    font-size:15px; font-weight:800; font-style:italic; letter-spacing:.02em; color:#f8fbff;
+    background:var(--ink); box-shadow:0 4px 13px #1e30421a; }
+  .bigBtn:hover { background:#2b3e54; }
+  .bigBtn.alt { background:#fff; color:var(--ink); border:1px solid var(--line); box-shadow:0 1px 3px #1d2c4612; }
+  .bigBtn.alt:hover { background:#eef2f7; }
+  table.res { width:100%; border-collapse:collapse; margin:16px 0 6px; font-size:14px; }
+  table.res th { color:var(--gray); font-size:10.5px; letter-spacing:.14em; padding:6px 4px;
+    border-bottom:1px solid var(--line); font-family:ui-monospace,Consolas,monospace; font-weight:500; }
+  table.res td { padding:7px 4px; border-bottom:1px solid var(--line); font-weight:700; }
+  table.res tr.me td { background:#e5efff; color:#0b5ed0; }
   table.res .posn { font-weight:900; font-style:italic; font-size:17px; }
-  .dot { display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:7px; border:2px solid #fff; vertical-align:-1px; }
-  #lapList { font-size:13px; color:#cfe2ff; font-weight:700; font-family:"Segoe UI",system-ui,sans-serif; margin-top:8px; line-height:1.7; }
+  .dot { display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:7px;
+    border:2px solid #fff; box-shadow:0 0 0 1px #14284422; vertical-align:-1px; }
+  #lapList { font-size:12.5px; color:var(--gray); font-weight:600; margin-top:8px; line-height:1.7; }
+  #lapList b { color:var(--ink); }
+  .keysGrid { display:grid; grid-template-columns:1fr 1fr; gap:9px 18px; margin:18px 0 6px; text-align:left;
+    font-size:12.5px; font-weight:600; color:var(--gray); }
+  .keysGrid b { color:var(--ink); font-family:ui-monospace,Consolas,monospace; font-size:11.5px;
+    background:#e9edf3; border-radius:6px; padding:2px 7px; margin-right:6px; }
 
   /* ---------- touch controls ---------- */
   #touchControls { position:fixed; inset:0; z-index:30; pointer-events:none; display:none; }
@@ -168,8 +222,18 @@
   #tBrake { right:106px; bottom:96px; background:rgba(110,20,40,.55); }
   #tBoost { right:16px; bottom:186px; } #tDrift { right:96px; bottom:186px; }
 
-  @media (max-width:640px) {
-    #menuInner { margin:0 10px 10px; width:calc(100vw - 20px); }
+  @media (max-width:900px) {
+    .brand .sub { display:none; }
+    .dock { flex-wrap:wrap; gap:14px; padding:14px 16px; bottom:10px; max-width:calc(100vw - 16px);
+      max-height:52vh; overflow-y:auto; }
+    .vdiv { display:none; }
+    .well { flex:1 1 100%; }
+    .tools { right:10px; top:auto; bottom:calc(52vh + 20px); transform:none; }
+    .tool { width:40px; height:40px; }
+    .tool::before { display:none; }
+    .carId { min-width:0; flex:1; }
+    #carName { font-size:18px; white-space:normal; }
+    .topnav button { padding:0 12px; min-height:36px; font-size:12px; }
     #minimapBox { width:104px; height:104px; }
     #speedNum { font-size:52px; } #speedo { width:170px; }
     #boostBox { width:170px; bottom:150px; }
@@ -210,31 +274,99 @@
   </div>
 </div>
 
-<!-- Menu -->
+<!-- Garage (Ignition Studio style) -->
 <div id="menu" class="hidden">
-  <div id="menuInner">
-    <div id="menuTitle">SUNSET COAST<br><span class="sun">GRAND PRIX</span></div>
-    <div id="menuSub">RETRO ARCADE RACING · YOUR FULL 11-CAR STUDIO COLLECTION · 3 LAPS</div>
-    <div class="swLabel">GARAGE — PICK YOUR CAR</div>
-    <div id="carList"></div>
-    <div class="swLabel">PAINT SHOP</div>
-    <div id="swatches"></div>
-    <button id="startBtn" disabled>LOADING…</button>
-    <div id="qualityBadge">QUALITY …</div>
-    <div id="controlsGrid">
-      <div><b>W A S D / ←↑→↓</b> drive</div><div><b>SPACE</b> handbrake drift</div>
-      <div><b>SHIFT</b> boost (pads refill)</div><div><b>C</b> camera · <b>H</b> lights</div>
-      <div><b>R</b> restart · <b>P</b> pause</div><div><b>M</b> mute · gamepad supported</div>
-      <div><b>Click QUALITY badge</b> to cycle graphics</div><div>Heat haze fires <b>only on nitro</b> ⚡</div>
+  <div class="top">
+    <div class="brand">
+      <h1 class="word">SUNSET COAST<span>GARAGE</span></h1>
+      <div class="sub">
+        <div class="caps">Car Design Studio — full collection</div>
+        <div class="caps">Cala del Sol · 3 laps · 6 racers</div>
+      </div>
     </div>
-    <div id="menuFoot">All 11 cars from your Google Drive <b>Car Design Studio</b> collection — latest generation of each model, optimized (meshopt) and embedded in this single file. New circuit <b>Cala del Sol</b>: 500 m start straight, the Faro hairpin, uphill esses and a stadium crest. Brake at the boards, grab the orange pads, drive hard!</div>
+    <div class="topnav">
+      <button id="qualityBadge" class="neutral" title="Click to cycle quality">QUALITY …</button>
+      <button id="controlsBtn" class="neutral">CONTROLS</button>
+      <button id="startBtn" class="primary" disabled>LOADING…</button>
+    </div>
+  </div>
+
+  <div class="tools">
+    <button id="toolSpin" class="tool" aria-pressed="true" data-hint="Turntable">
+      <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 3v4h-4"/></svg>
+    </button>
+    <button id="toolLights" class="tool" aria-pressed="false" data-hint="Headlights">
+      <svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 1 3.6 10.8c-.6.5-.6 1.2-.6 2.2H9c0-1 0-1.7-.6-2.2A6 6 0 0 1 12 3z"/></svg>
+    </button>
+    <button id="toolPopups" class="tool" aria-pressed="true" data-hint="Pop-up lights" hidden>
+      <svg viewBox="0 0 24 24"><rect x="4" y="13" width="16" height="6" rx="2"/><path d="M7 13V9a5 5 0 0 1 10 0v4"/><path d="M9 6.5 7.5 4M15 6.5 16.5 4"/></svg>
+    </button>
+    <button id="toolReset" class="tool" data-hint="Reset view">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+    </button>
+  </div>
+
+  <div class="dock">
+    <div class="well">
+      <div class="well-head"><span class="caps">Car</span><span class="value" id="carCount">01 / 11</span></div>
+      <div class="carPick">
+        <button id="carPrev" class="navBtn" title="Previous car (←)">‹</button>
+        <div class="carId">
+          <div id="carName">TIDEWATER “63”</div>
+          <div id="carTag">Oval-track GT racer</div>
+          <div id="carDots"></div>
+        </div>
+        <button id="carNext" class="navBtn" title="Next car (→)">›</button>
+      </div>
+      <div id="specRow"></div>
+    </div>
+    <div class="vdiv"></div>
+    <div class="well">
+      <div class="well-head"><span class="caps">Finish</span><span class="value" id="paintName">Stock</span></div>
+      <div id="swatches" class="finishes"></div>
+      <div class="well-head" style="margin-top:4px"><span class="caps">Camera</span><span class="hint">drag · scroll · dbl-click</span></div>
+      <div class="presets" id="camPresets">
+        <button class="preset sel" data-cam="front">¾ Front</button>
+        <button class="preset" data-cam="side">Side</button>
+        <button class="preset" data-cam="rear">¾ Rear</button>
+        <button class="preset" data-cam="low">Low</button>
+      </div>
+    </div>
+    <div class="vdiv"></div>
+    <div class="well">
+      <div class="well-head"><span class="caps">Rivals</span><span class="value" id="diffDesc">Balanced club racers</span></div>
+      <div class="presets" id="diffPresets">
+        <button class="preset" data-diff="cruise">Cruise</button>
+        <button class="preset sel" data-diff="racer">Racer</button>
+        <button class="preset" data-diff="pro">Pro</button>
+        <button class="preset" data-diff="legend">Legend</button>
+      </div>
+      <div class="hint">← → switch cars · your studio paint, live on the turntable</div>
+    </div>
+  </div>
+</div>
+
+<!-- Controls sheet -->
+<div id="controlsOverlay" class="overlay hidden">
+  <div class="panel">
+    <h2>CONTROLS<span class="sun">.</span></h2>
+    <div class="keysGrid">
+      <div><b>W A S D / ↑←↓→</b> drive</div><div><b>SPACE</b> handbrake drift</div>
+      <div><b>SHIFT</b> nitro (pads refill)</div><div><b>C</b> camera · <b>H</b> lights</div>
+      <div><b>R</b> restart · <b>P</b> pause</div><div><b>M</b> mute · gamepad supported</div>
+      <div><b>← →</b> switch car in garage</div><div><b>QUALITY pill</b> cycles graphics</div>
+    </div>
+    <p style="font-size:12px;color:#59677c;font-weight:560;margin-top:12px;line-height:1.5">
+      Heat haze fires only while nitro is active. Motion blur stays off the car and
+      only kicks in near top speed. Brake at the 100 m boards before the Faro hairpin!</p>
+    <button class="bigBtn" id="controlsClose">GOT IT</button>
   </div>
 </div>
 
 <!-- Pause -->
 <div id="pauseOverlay" class="overlay hidden">
   <div class="panel">
-    <h2><span class="sun">PAUSED</span></h2>
+    <h2>PAUSED<span class="sun">.</span></h2>
     <button class="bigBtn" id="resumeBtn">▶ RESUME</button>
     <button class="bigBtn alt" id="restartBtn">↺ RESTART</button>
   </div>
@@ -264,10 +396,10 @@
 
 <!-- Loading -->
 <div id="loading">
-  <div id="loadTitle">SUNSET COAST<br><span class="sun">GRAND PRIX</span></div>
+  <div id="loadTitle">SUNSET COAST<br><span class="sun">GARAGE</span></div>
   <div id="loadBarWrap"><div id="loadBarFill"></div></div>
   <div id="loadMsg">Warming up…</div>
-  <div id="loadTip">Cars: your full 11-car Car Design Studio collection · Circuit Cala del Sol: hairpin + esses + stadium</div>
+  <div id="loadTip">Your full 11-car Car Design Studio collection · Circuit Cala del Sol</div>
 </div>
 
 <script>%%CARS_B64%%</script>

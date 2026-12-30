@@ -55,19 +55,54 @@ longest full-throttle stretches (never inside a braking zone); tire stacks and
 cones at the slow apexes; two grandstands; village, palms, pines, POM rocks,
 wave-shader ocean, ray-marched clouds, scattering sky + PMREM IBL.
 
+## The garage — your Ignition Studio, in-game
+
+The menu is a bright product-viewer styled after your own **Car Design Studio
+"Ignition Studio"** HTML pages: light gray-blue cyclorama, neutral room IBL,
+soft key shadow, blue stage rings. No wall of cards — one car on a turntable:
+
+- **‹ › arrows / ← → keys / dots** flip through all 11 cars; name, tag, spec
+  strip (VMAX · 0–100 · length · engine) update live.
+- **Finish** well: glossy studio paint chips (stock + 6 liveries) applied live.
+- **Camera** presets (¾ Front / Side / ¾ Rear / Low) + drag-orbit, scroll-zoom,
+  double-click reset, pinch on touch.
+- **Tool buttons**: turntable spin, headlights, pop-up lights (Lumen), reset view.
+- **Rivals** difficulty: **Cruise / Racer / Pro / Legend**.
+- Car, paint, difficulty and quality are remembered between sessions.
+
+## Rival intelligence + difficulty
+
+Four tiers scale pace, cornering confidence, boost aggression, steering gain and
+mistake rate. The AI itself got smarter at every tier: **anticipatory braking**
+(scans the braking distance and slows *before* the Faro hairpin instead of
+reacting late), **racing-line apex targeting**, cleaner overtaking, and boost
+saved for straights. Per-driver personality keeps a grid pecking order;
+rubber-banding is strong on Cruise and nearly off on Legend so a fast rival can
+build a real gap.
+
+## Redesigned effects
+
+- **Motion blur**: radial speed streaks on the **periphery only**, ramping in
+  near top speed / nitro, masked away from the screen centre *and* the car so
+  your focal point stays razor sharp. 8-tap jittered blur + faint chromatic
+  streak while boosting.
+- **Heat haze**: two **rising plumes anchored at the exhaust tips** (projected to
+  screen space), narrowing/widening and scrolling upward like real pipe shimmer.
+  **Nitro only** — zero during normal driving, never a smear over the car.
+
 ## Smoothness (performance-optimization skill)
 
 - Default quality **BALANCED**: pixel ratio ≤ 1.25, 1024 shadows, SSAO/DOF off.
   Adaptive governor drops/raises tiers from measured frame time.
-- **Click the QUALITY badge** to cycle PERFORMANCE / BALANCED / HIGH / ULTRA.
+- **Click the QUALITY pill** to cycle PERFORMANCE / BALANCED / HIGH / ULTRA.
+- Garage renders a lightweight studio scene (no post chain) instead of the world.
 - Real headlight SpotLights only on the player car (AI keeps emissive + cones).
-- **Heat haze fires only while nitro is active**, in a tight ellipse behind the
-  rear bumper — the car stays crisp during normal driving.
 
 ## Controls
 
 WASD / arrows drive · SPACE handbrake drift · SHIFT nitro (pads refill) ·
 C camera · H lights / pop-ups · R restart · P pause · M mute · gamepad + touch.
+In the garage: ← → switch cars, drag to orbit, scroll to zoom.
 
 ## Build
 

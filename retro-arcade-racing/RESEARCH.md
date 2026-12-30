@@ -62,3 +62,25 @@ The Scenario skills in this repo that need the Scenario MCP server (`scenario-3d
 - **Heat haze**: gated to nitro only, tight rear ellipse (user correction).
 - **Smoothness**: default tier BALANCED (pr 1.25, no SSAO/DOF), player-only
   SpotLights, per-car draw calls 47–153.
+
+## V3 addendum — studio garage, difficulty, redesigned effects
+
+- Studied the player's actual Car Design Studio "Ignition Studio" HTML pages
+  (in each Drive archive): light gray-blue cyclorama (#c3cbd4→#e4e9ee→#bcc5cf),
+  ink #111c2b / blue #065fe5, frosted bottom dock with paint-swatch + camera-
+  preset wells, right-side circular tool buttons, paper modal sheets. Replicated
+  that language for the in-game garage instead of a card list.
+- New src/showroom.js: separate bright studio scene (RoomEnvironment PMREM IBL,
+  key+rim+hemi lights, seamless fogged floor, blue stage rings, circular contact
+  blob), turntable + orbit/zoom/pinch camera, camera presets, spin/lights/popups
+  tools. Rendered via renderer.render (no post chain) while mode==='menu'.
+- Menu reduced to ONE car on a turntable: prev/next + dots + ←/→ keys, live spec
+  strip, glossy paint chips, camera presets, difficulty presets. Preferences
+  (car/paint/difficulty/quality) persisted in localStorage.
+- AI difficulty (Cruise/Racer/Pro/Legend) scales pace/skill/boost/steer/mistake/
+  rubber-band; AI intelligence upgraded with anticipatory braking over the
+  braking distance + racing-line apex targeting + smarter overtaking.
+- Motion blur redesigned: periphery-only radial streaks, masked off the car and
+  screen centre, ramps near top speed/nitro, 8-tap jitter + chromatic streak.
+- Heat haze redesigned: two rising plumes anchored at screen-projected exhaust
+  tips, nitro-only. Validated GLSL with @shaderfrog/glsl-parser (both passes OK).
