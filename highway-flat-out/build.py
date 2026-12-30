@@ -20,6 +20,20 @@ CAR_IDS = [
 ]
 
 
+TEX_FILES = ["asphalt_albedo.png", "asphalt_normal.png", "asphalt_rough.png", "grass_albedo.png"]
+
+
+def build_textures() -> str:
+    tex_dir = ROOT / ".tex"
+    if not all((tex_dir / n).exists() for n in TEX_FILES):
+        subprocess.run(["node", str(ROOT / "tools" / "bake-textures.mjs")], cwd=ROOT, check=True)
+    parts = []
+    for n in TEX_FILES:
+        b64 = base64.b64encode((tex_dir / n).read_bytes()).decode()
+        parts.append(f'"{n[:-4]}":"data:image/png;base64,{b64}"')
+    return "window.TEX={" + ",".join(parts) + "};"
+
+
 def main() -> int:
     esbuild = ROOT / "node_modules" / ".bin" / "esbuild"
     if not esbuild.exists():
@@ -50,7 +64,7 @@ def main() -> int:
 
     html = (ROOT / "template.html").read_text(encoding="utf-8")
     bundle_js = BUNDLE.read_text(encoding="utf-8")
-    html = html.replace("%%CARS_B64%%", cars_js)
+    html = html.replace("%%CARS_B64%%", cars_js + build_textures())
     # avoid accidental </script> breakage from bundle contents
     bundle_js = bundle_js.replace("</script", "<\\/script")
     html = html.replace("/*__BUNDLE__*/", bundle_js)

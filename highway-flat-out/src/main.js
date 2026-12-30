@@ -70,14 +70,31 @@ let hemiBase = 0.4;
 
 // ---- world: displaced terrain, road, rails, lamps, neon signs ---------------
 const hw = new Highway(11);
-const terrain = new THREE.Mesh(hw.buildTerrain(9000, 260),
-  new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }));
+const TEX = window.TEX || {};
+const texLoader = new THREE.TextureLoader();
+function bakedTex(name, srgb) {
+  const t = texLoader.load(TEX[name]);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const terrainGeo = hw.buildTerrain(9000, 260);
+{
+  // terrain has no UVs: project world XZ onto the grass tile (one tile per 18 m)
+  const pos = terrainGeo.attributes.position, uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) { uv[i * 2] = pos.getX(i) / 18; uv[i * 2 + 1] = pos.getZ(i) / 18; }
+  terrainGeo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+}
+const terrain = new THREE.Mesh(terrainGeo,
+  new THREE.MeshStandardMaterial({ vertexColors: true, map: bakedTex('grass_albedo', true), roughness: 0.95, metalness: 0 }));
 terrain.receiveShadow = true;
 scene.add(terrain);
 
 const roadMat = new THREE.MeshPhysicalMaterial({
-  map: Highway.roadTexture(5), roughness: 0.82, metalness: 0,
-  clearcoat: 0, clearcoatRoughness: 0.08, envMapIntensity: 1.0,
+  map: bakedTex('asphalt_albedo', true), normalMap: bakedTex('asphalt_normal', false),
+  normalScale: new THREE.Vector2(0.8, 0.8), roughnessMap: bakedTex('asphalt_rough', false),
+  roughness: 0.82, metalness: 0, clearcoat: 0, clearcoatRoughness: 0.08, envMapIntensity: 1.0,
 });
 const road = new THREE.Mesh(hw.buildRoad(), roadMat);
 road.position.y = 0.22;   // lift above the flattened terrain (avoid z-fighting)
