@@ -1,0 +1,27 @@
+{
+  "carSlug": "sola-s06",
+  "cylinders": 6,
+  "firingOrder": [
+    0,
+    120,
+    240,
+    360,
+    480,
+    600
+  ],
+  "aspiration": "natural",
+  "idleRpm": 1000,
+  "redlineRpm": 8200,
+  "peakTorqueRpm": 5800,
+  "exhaustHarshness": 0.4,
+  "intakeProminence": 0.55,
+  "mechanicalTick": 0.25,
+  "turboWhine": 0,
+  "superchargerWhine": 0,
+  "revCharacter": "high_revving",
+  "exhaustTone": "raspy",
+  "intakeTone": "growl",
+  "gearshiftBang": 0.65,
+  "decelRasp": 0.45,
+  "backfireProbability": 0.35
+}

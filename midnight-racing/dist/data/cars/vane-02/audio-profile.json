@@ -1,0 +1,31 @@
+{
+  "carSlug": "vane-02",
+  "cylinders": 10,
+  "firingOrder": [
+    0,
+    72,
+    144,
+    216,
+    288,
+    360,
+    432,
+    504,
+    576,
+    648
+  ],
+  "aspiration": "natural",
+  "idleRpm": 850,
+  "redlineRpm": 7800,
+  "peakTorqueRpm": 5000,
+  "exhaustHarshness": 0.35,
+  "intakeProminence": 0.4,
+  "mechanicalTick": 0.2,
+  "turboWhine": 0,
+  "superchargerWhine": 0,
+  "revCharacter": "smooth_high_pitch",
+  "exhaustTone": "exotic_scream",
+  "intakeTone": "howl",
+  "gearshiftBang": 0.5,
+  "decelRasp": 0.3,
+  "backfireProbability": 0.15
+}

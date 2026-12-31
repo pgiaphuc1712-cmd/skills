@@ -1,0 +1,29 @@
+{
+  "carSlug": "noctis-g12",
+  "cylinders": 8,
+  "firingOrder": [
+    0,
+    90,
+    180,
+    270,
+    360,
+    450,
+    540,
+    630
+  ],
+  "aspiration": "natural",
+  "idleRpm": 800,
+  "redlineRpm": 7500,
+  "peakTorqueRpm": 4500,
+  "exhaustHarshness": 0.5,
+  "intakeProminence": 0.35,
+  "mechanicalTick": 0.2,
+  "turboWhine": 0,
+  "superchargerWhine": 0,
+  "revCharacter": "torquey",
+  "exhaustTone": "rumble",
+  "intakeTone": "muted",
+  "gearshiftBang": 0.6,
+  "decelRasp": 0.4,
+  "backfireProbability": 0.25
+}

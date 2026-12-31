@@ -1,0 +1,27 @@
+{
+  "carSlug": "forma-p16",
+  "cylinders": 6,
+  "firingOrder": [
+    0,
+    120,
+    240,
+    360,
+    480,
+    600
+  ],
+  "aspiration": "natural",
+  "idleRpm": 1200,
+  "redlineRpm": 8800,
+  "peakTorqueRpm": 6200,
+  "exhaustHarshness": 0.3,
+  "intakeProminence": 0.45,
+  "mechanicalTick": 0.4,
+  "turboWhine": 0,
+  "superchargerWhine": 0,
+  "revCharacter": "race_high_rev",
+  "exhaustTone": "formula_scream",
+  "intakeTone": "intake_roar",
+  "gearshiftBang": 0.55,
+  "decelRasp": 0.25,
+  "backfireProbability": 0.15
+}

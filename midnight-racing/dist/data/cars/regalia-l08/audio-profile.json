@@ -1,0 +1,29 @@
+{
+  "carSlug": "regalia-l08",
+  "cylinders": 8,
+  "firingOrder": [
+    0,
+    90,
+    180,
+    270,
+    360,
+    450,
+    540,
+    630
+  ],
+  "aspiration": "supercharged",
+  "idleRpm": 750,
+  "redlineRpm": 6800,
+  "peakTorqueRpm": 4000,
+  "exhaustHarshness": 0.55,
+  "intakeProminence": 0.3,
+  "mechanicalTick": 0.15,
+  "turboWhine": 0,
+  "superchargerWhine": 0.85,
+  "revCharacter": "luxury_torque",
+  "exhaustTone": "deep_v8",
+  "intakeTone": "blower_whine",
+  "gearshiftBang": 0.3,
+  "decelRasp": 0.2,
+  "backfireProbability": 0.05
+}

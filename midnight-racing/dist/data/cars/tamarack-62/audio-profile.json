@@ -1,0 +1,29 @@
+{
+  "carSlug": "tamarack-62",
+  "cylinders": 8,
+  "firingOrder": [
+    0,
+    90,
+    180,
+    270,
+    360,
+    450,
+    540,
+    630
+  ],
+  "aspiration": "natural",
+  "idleRpm": 1250,
+  "redlineRpm": 8800,
+  "peakTorqueRpm": 6500,
+  "exhaustHarshness": 0.38,
+  "intakeProminence": 0.48,
+  "mechanicalTick": 0.28,
+  "turboWhine": 0,
+  "superchargerWhine": 0,
+  "revCharacter": "oval_race",
+  "exhaustTone": "megaphone",
+  "intakeTone": "scoop_roar",
+  "gearshiftBang": 0.58,
+  "decelRasp": 0.32,
+  "backfireProbability": 0.18
+}

@@ -1,0 +1,29 @@
+{
+  "carSlug": "tidewater-63",
+  "cylinders": 8,
+  "firingOrder": [
+    0,
+    90,
+    180,
+    270,
+    360,
+    450,
+    540,
+    630
+  ],
+  "aspiration": "natural",
+  "idleRpm": 1300,
+  "redlineRpm": 9000,
+  "peakTorqueRpm": 6800,
+  "exhaustHarshness": 0.35,
+  "intakeProminence": 0.5,
+  "mechanicalTick": 0.3,
+  "turboWhine": 0,
+  "superchargerWhine": 0,
+  "revCharacter": "oval_race",
+  "exhaustTone": "straight_pipe",
+  "intakeTone": "ram_air",
+  "gearshiftBang": 0.6,
+  "decelRasp": 0.3,
+  "backfireProbability": 0.2
+}

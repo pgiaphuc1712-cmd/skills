@@ -1,0 +1,33 @@
+{
+  "carSlug": "aeris-r09",
+  "cylinders": 12,
+  "firingOrder": [
+    0,
+    60,
+    120,
+    180,
+    240,
+    300,
+    360,
+    420,
+    480,
+    540,
+    600,
+    660
+  ],
+  "aspiration": "natural",
+  "idleRpm": 1100,
+  "redlineRpm": 9200,
+  "peakTorqueRpm": 6500,
+  "exhaustHarshness": 0.25,
+  "intakeProminence": 0.5,
+  "mechanicalTick": 0.3,
+  "turboWhine": 0,
+  "superchargerWhine": 0,
+  "revCharacter": "ultra_smooth",
+  "exhaustTone": "refined_scream",
+  "intakeTone": "whistle",
+  "gearshiftBang": 0.4,
+  "decelRasp": 0.2,
+  "backfireProbability": 0.1
+}

@@ -1,0 +1,25 @@
+{
+  "carSlug": "strata-x03",
+  "cylinders": 4,
+  "firingOrder": [
+    0,
+    180,
+    360,
+    540
+  ],
+  "aspiration": "turbo",
+  "idleRpm": 950,
+  "redlineRpm": 8000,
+  "peakTorqueRpm": 5200,
+  "exhaustHarshness": 0.65,
+  "intakeProminence": 0.7,
+  "mechanicalTick": 0.35,
+  "turboWhine": 0.9,
+  "superchargerWhine": 0,
+  "revCharacter": "aggressive",
+  "exhaustTone": "rally_pop",
+  "intakeTone": "induction_roar",
+  "gearshiftBang": 0.85,
+  "decelRasp": 0.7,
+  "backfireProbability": 0.6
+}

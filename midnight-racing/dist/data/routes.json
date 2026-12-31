@@ -1,0 +1,136 @@
+{
+  "routes": [
+    {
+      "id": "urban-sprint-1",
+      "name": "Downtown Sprint",
+      "biome": "urban",
+      "mode": "sprint",
+      "difficulty": 1,
+      "lengthKm": 2.5,
+      "controlPoints": [
+        {"x": 0, "y": 0},
+        {"x": 500, "y": 0},
+        {"x": 1000, "y": 200},
+        {"x": 1500, "y": 0},
+        {"x": 2000, "y": -100},
+        {"x": 2500, "y": 0}
+      ],
+      "trafficDensity": 0.3,
+      "weather": "clear",
+      "timeOfDay": "midnight",
+      "reward": 5000
+    },
+    {
+      "id": "urban-circuit-1",
+      "name": "Neon Circuit",
+      "biome": "urban",
+      "mode": "circuit",
+      "difficulty": 2,
+      "laps": 3,
+      "lengthKm": 1.8,
+      "controlPoints": [
+        {"x": 0, "y": 0},
+        {"x": 400, "y": 0},
+        {"x": 600, "y": 300},
+        {"x": 400, "y": 600},
+        {"x": 0, "y": 600},
+        {"x": -200, "y": 300}
+      ],
+      "trafficDensity": 0.5,
+      "weather": "clear",
+      "timeOfDay": "midnight",
+      "reward": 8000
+    },
+    {
+      "id": "highway-battle-1",
+      "name": "Expressway Showdown",
+      "biome": "highway",
+      "mode": "highwayBattle",
+      "difficulty": 3,
+      "lengthKm": 5.0,
+      "controlPoints": [
+        {"x": 0, "y": 0},
+        {"x": 1000, "y": 0},
+        {"x": 2000, "y": 100},
+        {"x": 3000, "y": 0},
+        {"x": 4000, "y": -50},
+        {"x": 5000, "y": 0}
+      ],
+      "trafficDensity": 0.7,
+      "weather": "clear",
+      "timeOfDay": "midnight",
+      "reward": 12000
+    },
+    {
+      "id": "canyon-duel-1",
+      "name": "Mountain Pass Duel",
+      "biome": "canyon",
+      "mode": "canyonDuel",
+      "difficulty": 4,
+      "lengthKm": 3.2,
+      "controlPoints": [
+        {"x": 0, "y": 0},
+        {"x": 200, "y": 100},
+        {"x": 400, "y": 50},
+        {"x": 600, "y": 200},
+        {"x": 800, "y": 150},
+        {"x": 1000, "y": 300},
+        {"x": 1200, "y": 250},
+        {"x": 1400, "y": 400},
+        {"x": 1600, "y": 350},
+        {"x": 1800, "y": 500},
+        {"x": 2000, "y": 600},
+        {"x": 2200, "y": 700},
+        {"x": 2400, "y": 800},
+        {"x": 2600, "y": 900},
+        {"x": 2800, "y": 1000},
+        {"x": 3000, "y": 1100},
+        {"x": 3200, "y": 1200}
+      ],
+      "trafficDensity": 0,
+      "weather": "clear",
+      "timeOfDay": "midnight",
+      "reward": 15000,
+      "canyonWeights": {
+        "gap": 0.5,
+        "lateral": 0.3,
+        "closing": 0.2
+      }
+    },
+    {
+      "id": "drift-zone-1",
+      "name": "Harbor Drift Zone",
+      "biome": "urban",
+      "mode": "drift",
+      "difficulty": 2,
+      "lengthKm": 1.5,
+      "controlPoints": [
+        {"x": 0, "y": 0},
+        {"x": 100, "y": 50},
+        {"x": 200, "y": 0},
+        {"x": 300, "y": -50},
+        {"x": 400, "y": 0},
+        {"x": 500, "y": 50},
+        {"x": 600, "y": 0},
+        {"x": 700, "y": -50},
+        {"x": 800, "y": 0},
+        {"x": 900, "y": 50},
+        {"x": 1000, "y": 0},
+        {"x": 1100, "y": -50},
+        {"x": 1200, "y": 0},
+        {"x": 1300, "y": 50},
+        {"x": 1400, "y": 0},
+        {"x": 1500, "y": 0}
+      ],
+      "driftZones": [
+        {"start": 0.1, "end": 0.3},
+        {"start": 0.4, "end": 0.6},
+        {"start": 0.7, "end": 0.9}
+      ],
+      "trafficDensity": 0,
+      "weather": "clear",
+      "timeOfDay": "midnight",
+      "reward": 6000
+    }
+  ]
+}

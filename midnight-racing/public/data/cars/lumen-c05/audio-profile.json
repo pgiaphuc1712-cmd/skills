@@ -1,0 +1,27 @@
+{
+  "carSlug": "lumen-c05",
+  "cylinders": 6,
+  "firingOrder": [
+    0,
+    120,
+    240,
+    360,
+    480,
+    600
+  ],
+  "aspiration": "turbo",
+  "idleRpm": 850,
+  "redlineRpm": 7800,
+  "peakTorqueRpm": 5000,
+  "exhaustHarshness": 0.45,
+  "intakeProminence": 0.6,
+  "mechanicalTick": 0.2,
+  "turboWhine": 0.7,
+  "superchargerWhine": 0,
+  "revCharacter": "smooth",
+  "exhaustTone": "turbo_burble",
+  "intakeTone": "whistle",
+  "gearshiftBang": 0.7,
+  "decelRasp": 0.5,
+  "backfireProbability": 0.4
+}

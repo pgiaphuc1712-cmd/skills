@@ -1,0 +1,29 @@
+{
+  "carSlug": "vesper-k04",
+  "cylinders": 8,
+  "firingOrder": [
+    0,
+    90,
+    180,
+    270,
+    360,
+    450,
+    540,
+    630
+  ],
+  "aspiration": "turbo",
+  "idleRpm": 900,
+  "redlineRpm": 8500,
+  "peakTorqueRpm": 5500,
+  "exhaustHarshness": 0.45,
+  "intakeProminence": 0.65,
+  "mechanicalTick": 0.25,
+  "turboWhine": 0.8,
+  "superchargerWhine": 0,
+  "revCharacter": "smooth",
+  "exhaustTone": "deep_burble",
+  "intakeTone": "whistle",
+  "gearshiftBang": 0.7,
+  "decelRasp": 0.5,
+  "backfireProbability": 0.3
+}
