@@ -22,7 +22,7 @@
   .title{font-size:clamp(36px,7vw,68px);font-weight:900;letter-spacing:.14em;margin:0;text-align:center;line-height:1;text-shadow:0 4px 30px rgba(0,0,0,.6)}
   .title .nine{color:var(--gold)}
   .subtitle{letter-spacing:.42em;font-size:clamp(11px,2vw,16px);color:var(--gold2);margin:10px 0 4px;text-transform:uppercase;text-align:center}
-  .tagline{color:var(--dim);font-size:clamp(13px,2vw,16px);margin:2px 0 18px;text-align:center}
+  .tagline{color:var(--dim);font-size:clamp(13px,2vw,16px);margin:2px 0 10px;text-align:center;max-width:760px}
   .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 20px;backdrop-filter:blur(8px);box-shadow:0 20px 60px rgba(0,0,0,.5)}
   .btn{appearance:none;border:1px solid var(--gold);background:linear-gradient(180deg,#f0bc66,#c98f3a);color:#241703;font-weight:800;letter-spacing:.12em;font-size:17px;padding:14px 36px;border-radius:999px;cursor:pointer;box-shadow:0 8px 24px rgba(232,178,90,.35);transition:transform .12s, box-shadow .12s}
   .btn:hover{transform:translateY(-2px) scale(1.02);box-shadow:0 12px 32px rgba(232,178,90,.55)}
@@ -44,7 +44,7 @@
   .sw{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.35);cursor:pointer;padding:0}
   .sw.sel{border-color:#fff;box-shadow:0 0 0 2px var(--gold),0 0 12px rgba(255,255,255,.5)}
   .swlabel{font-size:11px;letter-spacing:.2em;color:var(--dim);margin-right:4px}
-  .howto{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px 18px;font-size:13px;color:var(--dim);max-width:640px;margin-top:14px}
+  .howto{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:5px 18px;font-size:12.5px;color:var(--dim);max-width:900px;margin-top:12px}
   .howto b{color:var(--text);background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-bottom-width:2px;border-radius:6px;padding:1px 7px;font-size:12px;margin-right:6px;font-weight:700}
   /* ------- HUD ------- */
   #hud{position:absolute;inset:0;pointer-events:none;z-index:20}
@@ -108,6 +108,14 @@
   .tbtn.wide{width:76px}
   @media (pointer:coarse){ #touch{display:flex} #speedo{bottom:170px} #scoreBox{bottom:170px} }
   @media (max-width:640px){ #minimapWrap{transform:scale(.72);transform-origin:top left} .carcard{width:150px} }
+  @media (max-width:480px){
+    .tbtn{width:50px;height:50px;font-size:10px}
+    .tbtn.wide{width:58px}
+    #tGas{width:62px!important;height:62px!important}
+    .tcluster{gap:7px}
+    #touch{padding:0 8px calc(150px + env(safe-area-inset-bottom))}
+    #timerWrap{top:10px} #timer{font-size:24px}
+  }
 </style>
 <script type="importmap">
 {"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}
@@ -169,7 +177,7 @@
 <div class="screen" id="titleScreen">
   <h1 class="title"><span class="nine">NINE</span> DISTRICTS</h1>
   <div class="subtitle">Dawn Run</div>
-  <div class="tagline">Nine districts. One sunrise. Drift-charge your nitro, chase every gate,<br>and reach the Studio arch before the light runs out.</div>
+  <div class="tagline">Nine districts. One sunrise. Drift-charge your nitro, chase every gate, and reach the Studio arch before the light runs out.</div>
   <div class="cars" id="carCards"></div>
   <div class="swatches" id="swatches"><span class="swlabel">PAINT</span></div>
   <div class="rowbtns" style="margin-top:10px">

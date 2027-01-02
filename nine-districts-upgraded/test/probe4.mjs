@@ -1,0 +1,34 @@
+import chromium from '@sparticuz/chromium';
+import { chromium as pw } from 'playwright-core';
+import { mkdirSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const outDir = join(root, 'test/shots'); mkdirSync(outDir, { recursive: true });
+const exe = await chromium.executablePath();
+const browser = await pw.launch({ executablePath: exe, env: { ...process.env, LD_LIBRARY_PATH: join(root, 'test/.libs/lib') }, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'] });
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const errors = [];
+page.on('pageerror', e => errors.push(e.message));
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+await page.goto('file://' + join(root, 'nine-districts-upgraded.html') + '?tour=1&autopilot=1&ts=4&q=low', { waitUntil: 'load', timeout: 60000 });
+await sleep(9000);
+console.log('pre', JSON.stringify(await page.evaluate(() => window.__game.snapshot())));
+await page.keyboard.down('w');
+const forced = await page.evaluate(() => {
+  const g = window.__game, r = g.run();
+  g.setAutopilot(false);
+  r.heading += 0.55;      // yaw the nose vs velocity -> big lateral slip = drift
+  r.nitro = 100;
+  return { speed: Math.round(r.speed * 3.6), vf: +r.vf.toFixed(1), vl: +r.vl.toFixed(1) };
+});
+console.log('forced', JSON.stringify(forced));
+await sleep(2500);
+console.log('during', JSON.stringify(await page.evaluate(() => ({ d: window.__game.run().drifting, vl: +window.__game.run().vl.toFixed(1), nitro: Math.round(window.__game.run().nitro) }))));
+await page.screenshot({ path: join(outDir, 'drift-forced.png'), timeout: 90000 });
+await page.keyboard.down('Shift');
+await sleep(2000);
+console.log('boost', JSON.stringify(await page.evaluate(() => ({ b: window.__game.run().boosting, nitro: Math.round(window.__game.run().nitro), spd: Math.round(window.__game.run().speed * 3.6) }))));
+await page.screenshot({ path: join(outDir, 'boost.png'), timeout: 90000 });
+console.log('ERRORS', errors.length ? errors : 'none');
+await browser.close();

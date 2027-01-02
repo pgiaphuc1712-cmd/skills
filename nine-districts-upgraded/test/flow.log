@@ -1,0 +1,11 @@
+title mode: title
+after Start click, race within 90s: true
+after W 7s: {"mode":"race","time":0.69,"timer":74.3,"gate":0,"district":0,"speedKmh":45,"score":0,"finished":false,"failed":false,"u":0.002,"x":-811.1,"z":654.3,"nitro":30,"nearMisses":0,"shards":0,"topKmh":45}
+drift check: {"drifting":false,"nitro":30}
+paused mode: paused
+resumed mode: race
+result within 150s: true
+final: {"mode":"result","time":3.73,"timer":71.3,"gate":10,"district":8,"speedKmh":111,"score":1782,"finished":true,"failed":false,"u":0.985,"x":-47,"z":-842.7,"nitro":30,"nearMisses":0,"shards":0,"topKmh":111}
+rank shown: A
+after DRIVE AGAIN mode: countdown
+CONSOLE ERRORS: none

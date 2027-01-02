@@ -10,16 +10,20 @@ const tireMat = new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.9
 function wheelGeometry() {
   const tire = new THREE.CylinderGeometry(0.34, 0.34, 0.3, 22);
   tire.rotateZ(Math.PI / 2);
-  const rim = new THREE.CylinderGeometry(0.205, 0.205, 0.315, 18);
-  rim.rotateZ(Math.PI / 2);
-  const parts = [tire.toNonIndexed ? tire : tire];
-  const rimMeshParts = [rim];
+  const rimParts = [];
+  const lip = new THREE.TorusGeometry(0.195, 0.05, 8, 20);
+  lip.rotateY(Math.PI / 2);
+  rimParts.push(lip);
+  const hub = new THREE.CylinderGeometry(0.075, 0.075, 0.34, 10);
+  hub.rotateZ(Math.PI / 2);
+  rimParts.push(hub);
   for (let i = 0; i < 5; i++) {
-    const spoke = new THREE.BoxGeometry(0.325, 0.36, 0.07);
+    const spoke = new THREE.BoxGeometry(0.09, 0.40, 0.10);
     spoke.rotateX((i / 5) * Math.PI * 2);
-    rimMeshParts.push(spoke);
+    rimParts.push(spoke);
   }
-  return { tire: mergeGeometries(parts.map(g => g.index ? g.toNonIndexed() : g)), rim: mergeGeometries(rimMeshParts.map(g => g.index ? g.toNonIndexed() : g)) };
+  const ni = (g) => g.index ? g.toNonIndexed() : g;
+  return { tire: ni(tire), rim: mergeGeometries(rimParts.map(ni)) };
 }
 let _wheelGeo = null;
 function makeWheel() {
@@ -56,12 +60,12 @@ function bodyProfile(speedster) {
 
 function cabinProfile(speedster) {
   const s = new THREE.Shape();
-  const roofY = speedster ? 0.99 : 1.34;
-  s.moveTo(0.62, 0.80);
-  s.quadraticCurveTo(0.30, speedster ? 0.92 : 1.18, 0.02, roofY);
-  s.lineTo(speedster ? -0.72 : -1.02, roofY);
-  s.quadraticCurveTo(speedster ? -1.25 : -1.48, 1.05, -1.58, 0.82);
-  s.lineTo(0.62, 0.80);
+  const roofY = speedster ? 0.97 : 1.25;
+  s.moveTo(0.48, 0.80);
+  s.quadraticCurveTo(0.22, speedster ? 0.90 : 1.08, -0.08, roofY);
+  s.lineTo(speedster ? -0.62 : -0.88, roofY);
+  s.quadraticCurveTo(-1.12, 0.98, -1.34, 0.82);
+  s.lineTo(0.48, 0.80);
   return s;
 }
 
@@ -79,20 +83,31 @@ export function buildPlayerCar(spec, paintColor) {
   const speedster = spec.id === 'sola';
   const gt = spec.id === 'noctis';
   const paint = new THREE.MeshPhysicalMaterial({
-    color: paintColor, metalness: 0.38, roughness: 0.38,
-    clearcoat: 1, clearcoatRoughness: 0.18, envMapIntensity: 0.95,
+    color: paintColor, metalness: 0.35, roughness: 0.42,
+    clearcoat: 0.8, clearcoatRoughness: 0.22, envMapIntensity: 0.8,
   });
   const glass = new THREE.MeshPhysicalMaterial({
-    color: 0x111a26, metalness: 0.9, roughness: 0.14, envMapIntensity: 1.6, clearcoat: 1,
+    color: 0x111a26, metalness: 0.55, roughness: 0.26, envMapIntensity: 0.55, clearcoat: 0.7,
   });
 
   const body = new THREE.Mesh(extrudeProfile(bodyProfile(speedster), gt ? 1.74 : 1.62), paint);
   body.castShadow = true; body.receiveShadow = true;
   car.add(body);
 
-  const cabin = new THREE.Mesh(extrudeProfile(cabinProfile(speedster), speedster ? 1.30 : 1.36, 0.06), glass);
+  const cabin = new THREE.Mesh(extrudeProfile(cabinProfile(speedster), speedster ? 1.16 : 1.22, 0.06), glass);
   cabin.position.y = 0.02; cabin.castShadow = true;
   car.add(cabin);
+  for (const sx of [-1, 1]) {
+    const haunch = new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.24, 1.7, 3, 0.11), paint);
+    haunch.position.set(sx * 0.80, 0.71, -1.45); haunch.castShadow = true;
+    car.add(haunch);
+  }
+  if (!speedster) {
+    const roofPanel = new THREE.Mesh(new RoundedBoxGeometry(1.24, 0.07, 1.12, 2, 0.03),
+      new THREE.MeshStandardMaterial({ color: 0x141a21, roughness: 0.38, metalness: 0.35, envMapIntensity: 0.5 }));
+    roofPanel.position.set(0, 1.35, -0.48); roofPanel.castShadow = true;
+    car.add(roofPanel);
+  }
   if (speedster) {
     // tonneau + headrest humps
     for (const sx of [-0.42, 0.42]) {
@@ -100,17 +115,12 @@ export function buildPlayerCar(spec, paintColor) {
       hump.scale.set(1, 0.62, 1.7); hump.position.set(sx, 0.98, -1.28); hump.castShadow = true;
       car.add(hump);
     }
-  } else {
-    // painted roof panel
-    const roof = new THREE.Mesh(new RoundedBoxGeometry(1.38, 0.07, 1.28, 2, 0.03), paint);
-    roof.position.set(0, gt ? 1.39 : 1.37, -0.52);
-    roof.rotation.x = 0.03; roof.castShadow = true;
-    car.add(roof);
   }
 
+
   // aero: splitter, skirts, diffuser
-  const splitter = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.07, 0.55), carbon);
-  splitter.position.set(0, 0.13, 2.32); car.add(splitter);
+  const splitter = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.07, 0.45), carbon);
+  splitter.position.set(0, 0.13, 2.20); car.add(splitter);
   for (const sx of [-0.88, 0.88]) {
     const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.16, 1.5), carbon);
     skirt.position.set(sx, 0.16, 0); car.add(skirt);
@@ -271,7 +281,7 @@ export class ParticlePool {
       vertexShader: `
         attribute float aSize; attribute float aAlpha; varying float vA;
         void main(){ vA = aAlpha; vec4 mv = modelViewMatrix * vec4(position,1.0);
-          gl_PointSize = aSize * (240.0 / max(1.0,-mv.z)); gl_Position = projectionMatrix * mv; }`,
+          gl_PointSize = min(aSize * (240.0 / max(1.0,-mv.z)), 170.0); gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `
         uniform sampler2D uTex; uniform vec3 uColor; uniform float uOpacity; varying float vA;
         void main(){ vec4 tx = texture2D(uTex, gl_PointCoord);

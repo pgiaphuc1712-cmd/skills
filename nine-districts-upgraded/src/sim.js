@@ -116,18 +116,20 @@ export function buildWorld(seed = 20270102) {
     shards.push({ x: p.x + p.tz * lat, z: p.z - p.tx * lat, u, taken: false, phase: rand() * 6.28 });
   }
 
-  // Buildings: scatter in the corridor band beside the road
+  // Buildings: scatter along the road corridor (biased near the street)
   const buildings = [];
-  const centre = { x: -20, z: -90 };
   let tries = 0;
-  while (buildings.length < 540 && tries < 18000) {
+  while (buildings.length < 540 && tries < 22000) {
     tries++;
-    const ang = rand() * Math.PI * 2;
-    const rad = 80 + Math.pow(rand(), 0.75) * 830;
-    const x = centre.x + Math.cos(ang) * rad * 1.18;
-    const z = centre.z + Math.sin(ang) * rad;
+    const u = rand();
+    const bp = sampleAt(samples, u);
+    const side = rand() < 0.5 ? -1 : 1;
+    const off = 23 + Math.pow(rand(), 1.6) * 90;
+    const along = (rand() - 0.5) * 38;
+    const x = bp.x + bp.tz * side * off + bp.tx * along;
+    const z = bp.z - bp.tx * side * off + bp.tz * along;
     const near = nearestCoarse(samples, x, z);
-    if (near.dist < 21 || near.dist > 175) continue;
+    if (near.dist < 20 || near.dist > 190) continue;
     let ok = true;
     for (const b of buildings) {
       const dx = b.x - x, dz = b.z - z;
@@ -166,7 +168,7 @@ export function buildWorld(seed = 20270102) {
   const dressing = [];
   for (let i = 0; i < buildings.length; i++) {
     const b = buildings[i];
-    if (b.district === 3 && i % 7 === 0) dressing.push({ x: b.x + b.w * 0.7, z: b.z, r: 1.7, kind: 'chimney', h: 11 + rand() * 6 });
+    if (b.district === 3 && i % 7 === 0 && nearestCoarse(samples, b.x, b.z).dist > 36) dressing.push({ x: b.x + b.w * 0.7, z: b.z, r: 1.5, kind: 'chimney', h: 10 + rand() * 5 });
     if (b.district === 4 && i % 9 === 0) dressing.push({ x: b.x - b.w * 0.7, z: b.z + 3, r: 1.6, kind: 'sculpture', h: 5 + rand() * 3 });
   }
 

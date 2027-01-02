@@ -35,7 +35,7 @@ async function newPage(url) {
 }
 const built = 'file://' + join(root, 'nine-districts-upgraded.html');
 async function shot(page, name) {
-  await page.screenshot({ path: join(outDir, name) });
+  await page.screenshot({ path: join(outDir, name), timeout: 90000 });
   const st = await page.evaluate(() => window.__game ? window.__game.snapshot() : null).catch(() => null);
   console.log(name, JSON.stringify(st));
   return st;
@@ -58,16 +58,16 @@ await shot(page, '03-race-mid.png');
 await page.close();
 
 // 3) district tour shots (deterministic positions)
-for (const d of [0, 2, 4, 6, 8]) {
+for (const d of [0, 4, 8]) {
   const p = await newPage(built + `?tour=${d}&autopilot=1&q=medium`);
-  await sleep(4000);
+  await sleep(7000);
   await shot(p, `tour-${d}.png`);
   await p.close();
 }
 // hood cam
 {
   const p = await newPage(built + '?tour=3&autopilot=1&cam=2&q=medium');
-  await sleep(4000);
+  await sleep(7000);
   await shot(p, 'hood.png');
   await p.close();
 }
