@@ -1,0 +1,26 @@
+open file:///home/user/skills/nine-districts-redline/dist/nine-districts-redline.html?quality=low&renderEvery=1
+booted in 851 ms
+start {"mode":"playing","state":"racing","timer":291.9000000000001,"charge":0,"speed":0,"s":48,"district":"foundry","districtIndex":0,"respawns":0,"rank":"D","seals":0,"crashes":0,"longestDrift":0,"fps":582.32304,"car":"vesper"}
+district 0 foundry s=62 timer=291 seals=0 crashes=0 respawns=0
+t=15 s=922 foundry km/h=275 charge=0.54 seals=0 timer=277 crashes=0 resp=0
+district 1 bazaar s=1204 timer=287 seals=1 crashes=0 respawns=0
+t=30 s=1834 bazaar km/h=259 charge=0.72 seals=1 timer=277 crashes=0 resp=0
+district 2 canal s=2270 timer=286 seals=2 crashes=0 respawns=0
+t=45 s=2750 canal km/h=264 charge=0.39 seals=2 timer=276 crashes=1 resp=0
+district 3 skybridge s=3474 timer=277 seals=3 crashes=3 respawns=0
+t=60 s=3704 skybridge km/h=277 charge=0.50 seals=3 timer=274 crashes=3 resp=0
+district 4 archive s=4602 timer=277 seals=4 crashes=3 respawns=0
+t=75 s=4714 archive km/h=228 charge=0.35 seals=4 timer=275 crashes=3 resp=0
+t=90 s=5584 archive km/h=244 charge=0.60 seals=4 timer=258 crashes=4 resp=0
+district 5 quarry s=5776 timer=271 seals=5 crashes=4 respawns=0
+t=105 s=6440 quarry km/h=246 charge=0.39 seals=5 timer=258 crashes=5 resp=0
+district 6 cathedral s=6974 timer=244 seals=5 crashes=5 respawns=0
+t=120 s=7482 cathedral km/h=276 charge=0.86 seals=5 timer=237 crashes=5 resp=0
+district 7 ring s=8294 timer=237 seals=6 crashes=7 respawns=0
+t=135 s=8408 ring km/h=245 charge=0.32 seals=6 timer=235 crashes=7 resp=0
+t=150 s=9382 ring km/h=276 charge=0.88 seals=6 timer=218 crashes=8 resp=0
+district 8 spire s=9580 timer=231 seals=7 crashes=8 respawns=0
+t=165 s=10532 spire km/h=285 charge=0.06 seals=7 timer=219 crashes=8 resp=0
+end {"mode":"results","state":"finished","timer":214.3687599658959,"charge":0.05972745820872984,"speed":214.27140190741858,"s":10790,"district":"spire","districtIndex":8,"respawns":0,"rank":"A","seals":7,"crashes":8,"longestDrift":1.8499999999999943,"fps":20.000357899312938,"car":"vesper"} simTime 170
+FINAL {"mode":"results","state":"finished","timer":214.3687599658959,"charge":0.05972745820872984,"speed":214.27140190741858,"s":10790,"district":"spire","districtIndex":8,"respawns":0,"rank":"A","seals":7,"crashes":8,"longestDrift":1.8499999999999943,"fps":20.000357899312938,"car":"vesper"}
+errors: 0

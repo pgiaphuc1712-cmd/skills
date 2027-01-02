@@ -1,0 +1,6 @@
+Error: net::ERR_FILE_NOT_FOUND at file:///home/user/skills/nine-districts-redline/tools/dist/nine-districts-redline.html?quality=high
+    at navigate (file:///tmp/gametools/node_modules/puppeteer-core/lib/puppeteer/cdp/Frame.js:194:27)
+    at async Deferred.race (file:///tmp/gametools/node_modules/puppeteer-core/lib/puppeteer/util/Deferred.js:33:20)
+    at async CdpFrame.goto (file:///tmp/gametools/node_modules/puppeteer-core/lib/puppeteer/cdp/Frame.js:157:29)
+    at async CdpPage.goto (file:///tmp/gametools/node_modules/puppeteer-core/lib/puppeteer/api/Page.js:559:16)
+    at async main (file:///home/user/skills/nine-districts-redline/tools/autoplay.mjs:133:3)

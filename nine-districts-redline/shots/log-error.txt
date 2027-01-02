@@ -1,0 +1,4 @@
+Error: Attempted to use detached Frame '8D324A03E3FC01CE7576F45AB1DE2F1B'.
+    at CdpFrame.<anonymous> (file:///tmp/gametools/node_modules/puppeteer-core/lib/puppeteer/util/decorators.js:99:23)
+    at CdpPage.evaluate (file:///tmp/gametools/node_modules/puppeteer-core/lib/puppeteer/api/Page.js:809:39)
+    at main (file:///home/user/skills/nine-districts-redline/tools/autoplay.mjs:239:29)

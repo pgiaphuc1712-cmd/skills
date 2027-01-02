@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
+    />
+    <title>Nine Districts: Redline</title>
+    <style>
+      /*__CSS__*/
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="gl"></canvas>
+
+      <div class="grain"></div>
+      <div class="scan"></div>
+
+      <div class="hud" id="hud">
+        <div class="hud-top">
+          <div class="district">
+            <span class="dnum" id="dnum">01</span>
+            <div class="dtext">
+              <h2 id="dname">FOUNDRY</h2>
+              <p id="dsub">District of heat and rust</p>
+            </div>
+          </div>
+          <div class="timer-wrap">
+            <div class="timer" id="timer">04:28</div>
+            <div class="timer-label">STORM CLOSING</div>
+            <div class="progress"><i id="progress"></i></div>
+          </div>
+          <div class="seal">
+            <div class="seal-head"><span>NEXT SEAL</span><b id="sealname">—</b></div>
+            <div class="seal-bar"><i id="sealbar"></i><u id="sealneed"></u></div>
+            <div class="seal-note" id="sealnote">DRIFT TO CHARGE</div>
+          </div>
+        </div>
+
+        <div class="hud-bottom">
+          <div class="left">
+            <div class="ring-wrap">
+              <div class="charge-ring" id="chargering">
+                <div class="ring-inner"><span id="chargepct">0</span><em>%</em></div>
+              </div>
+              <div class="ring-label">REDLINE</div>
+            </div>
+            <div class="pips" id="pips"></div>
+          </div>
+          <div class="speedo">
+            <div class="speed-row"><span class="speed" id="speed">0</span><span class="unit">KM/H</span></div>
+            <div class="boost-tag" id="boosttag">BOOST</div>
+          </div>
+          <div class="right">
+            <div class="hint"><kbd>SPACE</kbd><span>DRIFT · CHARGE</span></div>
+            <div class="hint"><kbd>SHIFT</kbd><span>BOOST</span></div>
+            <div class="hint"><kbd>ESC</kbd><span>PAUSE</span></div>
+          </div>
+        </div>
+
+        <div class="toasts" id="toasts"></div>
+        <div class="countdown" id="countdown"></div>
+        <div class="damage" id="damage"></div>
+        <div class="sealbanner" id="sealbanner"></div>
+      </div>
+
+      <!-- ================= title ================= -->
+      <section class="screen" id="screen-title">
+        <div class="title-inner">
+          <div class="eyebrow">CAR DESIGN STUDIO · COLLECTION 01–11</div>
+          <h1 class="title">NINE<span>DISTRICTS</span></h1>
+          <div class="subtitle"><span class="rule"></span>REDLINE<span class="rule"></span></div>
+          <p class="lede">
+            The storm is closing the nine districts. Get the prototype to the Dawn Spire
+            before the last seal drops. Drift to charge. Break the seals. Do not stop.
+          </p>
+          <button class="cta" id="btn-start">PRESS ENTER</button>
+          <div class="controls-grid">
+            <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>drive</span></div>
+            <div><kbd>SPACE</kbd><span>drift / handbrake</span></div>
+            <div><kbd>SHIFT</kbd><span>boost (spends redline)</span></div>
+            <div><kbd>ESC</kbd><span>pause</span></div>
+            <div><kbd>R</kbd><span>restart run</span></div>
+            <div><kbd>M</kbd><span>mute</span></div>
+          </div>
+          <div class="credit-line">
+            Built from the studio's 11-car collection guide · single file · no network
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= garage ================= -->
+      <section class="screen hidden" id="screen-garage">
+        <div class="garage-inner">
+          <div class="eyebrow">SELECT PROTOTYPE</div>
+          <h2 class="garage-title">THE GARAGE</h2>
+          <div class="cards" id="cards"></div>
+          <div class="garage-foot">
+            <span><kbd>←</kbd><kbd>→</kbd> choose</span>
+            <span><kbd>ENTER</kbd> drive</span>
+            <span><kbd>ESC</kbd> back</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= pause ================= -->
+      <section class="screen hidden" id="screen-pause">
+        <div class="panel">
+          <div class="eyebrow">RUN PAUSED</div>
+          <h2 class="panel-title">HOLD</h2>
+          <div class="menu" id="pause-menu">
+            <button data-act="resume" class="menu-item selected">RESUME</button>
+            <button data-act="restart" class="menu-item">RESTART RUN</button>
+            <button data-act="settings" class="menu-item">SETTINGS</button>
+            <button data-act="title" class="menu-item">QUIT TO TITLE</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= settings ================= -->
+      <section class="screen hidden" id="screen-settings">
+        <div class="panel wide">
+          <div class="eyebrow">OPTIONS</div>
+          <h2 class="panel-title">SETTINGS</h2>
+          <div class="settings" id="settings-list"></div>
+          <div class="garage-foot"><span><kbd>↑</kbd><kbd>↓</kbd> select</span><span><kbd>←</kbd><kbd>→</kbd> change</span><span><kbd>ESC</kbd> back</span></div>
+        </div>
+      </section>
+
+      <!-- ================= results ================= -->
+      <section class="screen hidden" id="screen-results">
+        <div class="panel wide">
+          <div class="eyebrow" id="results-eyebrow">SEAL LINE CLEARED</div>
+          <div class="result-head">
+            <div class="rank" id="rank">S</div>
+            <div class="result-text">
+              <h2 class="panel-title" id="results-title">DELIVERED</h2>
+              <p id="results-sub">The Dawn Spire is lit. The storm took the rest of the city.</p>
+            </div>
+          </div>
+          <div class="stats" id="results-stats"></div>
+          <div class="garage-foot"><span><kbd>ENTER</kbd> drive again</span><span><kbd>ESC</kbd> title</span></div>
+        </div>
+      </section>
+
+      <!-- ================= fail ================= -->
+      <section class="screen hidden" id="screen-fail">
+        <div class="panel wide">
+          <div class="eyebrow">STORM CLOSED</div>
+          <h2 class="panel-title">RUN LOST</h2>
+          <p class="fail-sub" id="fail-sub">The seals sealed behind you.</p>
+          <div class="stats" id="fail-stats"></div>
+          <div class="garage-foot"><span><kbd>ENTER</kbd> retry</span><span><kbd>ESC</kbd> title</span></div>
+        </div>
+      </section>
+
+      <div class="toast-fatal hidden" id="fatal">
+        <h2>WEBGL UNAVAILABLE</h2>
+        <p>
+          This game needs WebGL2. Try a recent Chrome, Edge, Firefox or Safari, and make sure
+          hardware acceleration is enabled.
+        </p>
+      </div>
+    </div>
+    <script>
+      /*__JS__*/
+    </script>
+  </body>
+</html>

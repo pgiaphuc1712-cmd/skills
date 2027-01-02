@@ -1,0 +1,17 @@
+{
+  "name": "nine-districts-redline",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Nine Districts: Redline — a 3–5 minute drift-charged arcade run through nine neon districts. Single-file WebGL build.",
+  "scripts": {
+    "build": "node build.mjs",
+    "serve": "node tools/serve.mjs",
+    "shots": "node tools/autoplay.mjs --mode=shots",
+    "play": "node tools/autoplay.mjs --mode=playthrough"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  }
+}
